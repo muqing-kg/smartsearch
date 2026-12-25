@@ -1,20 +1,12 @@
 """User-facing provider descriptions shared with Jev channel selection."""
 
 PROVIDER_DESCRIPTIONS: dict[str, dict[str, dict[str, str]]] = {
-    "xai-responses": {
-        "search": {
-            "en": "Answers questions with an xAI model, using web or X search when those tools are enabled.",
-            "zh": "通过 xAI 模型回答问题；启用相应工具时可搜索网页或 X。",
-            "guidance_en": "Best for broad questions needing a model answer or enabled web/X discovery; not sufficient for claims that require fetched page text.",
-            "guidance_zh": "擅长综合回答，并在启用相应工具时发现网页、X 来源；不适合单独证明需要网页正文核验的结论。",
-        },
-    },
     "openai-compatible": {
         "search": {
-            "en": "Searches the web and answers questions through the user's configured OpenAI-compatible search model or service.",
-            "zh": "通过用户配置的 OpenAI 兼容搜索模型或服务检索网页并回答问题。",
-            "guidance_en": "Best for general web discovery and synthesis; not a substitute for fetched page evidence. Coverage, freshness and citations depend on the upstream.",
-            "guidance_zh": "擅长通用网页检索与综合回答；不适合直接充当网页正文证据。搜索范围、时效和引用由上游决定。",
+            "en": "Searches and answers through the configured OpenAI-compatible endpoint. Responses mode supports web/X tools and reasoning effort when the upstream model offers them.",
+            "zh": "通过配置的 OpenAI 兼容接口检索并回答问题；Responses 模式可在上游模型支持时启用网页/X 搜索工具与推理强度。",
+            "guidance_en": "Best for model-answered web discovery and synthesis; not a substitute for fetched page evidence. Tool availability, coverage, freshness and citations depend on the upstream.",
+            "guidance_zh": "擅长由模型检索网页并综合回答；不能代替抓取网页正文取证。工具支持、搜索范围、时效和引用由上游决定。",
         },
     },
     "context7": {

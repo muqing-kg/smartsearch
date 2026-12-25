@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { normalizeConfig } from '../src/config.js'
-import { runSmartSearchCli } from '../src/runner.js'
+import { normalizeConfig, resolveConfigDir } from '../src/config.js'
+import { runSmartSearchCli, terminateChild } from '../src/runner.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const mockSmartSearch = path.join(packageRoot, 'scripts', 'mock-smart-search.mjs')
@@ -263,6 +265,21 @@ test('terminates a mock command that exceeds the bundle output cap', async () =>
   assert.equal(result.error.details.maxOutputBytes, 4_096)
 })
 
+test('reuses one termination attempt when a running child triggers more than one limit', () => {
+  const fakeChild = {
+    pid: 2_147_483_647,
+    exitCode: null,
+    signalCode: null,
+    kill() {},
+  }
+  const stop = terminateChild(fakeChild)
+  try {
+    assert.equal(terminateChild(fakeChild), stop)
+  } finally {
+    stop()
+  }
+})
+
 test('terminates a mock command at the configured tool budget', async () => {
   const result = await runSmartSearchCli({
     command: 'search',
@@ -273,6 +290,33 @@ test('terminates a mock command at the configured tool budget', async () => {
   assert.equal(result.ok, false)
   assert.equal(result.error.code, 'SMART_SEARCH_TIMEOUT')
   assert.equal(result.error.details.timeoutMs, 1_000)
+})
+
+test('still terminates and settles when the system taskkill lookup is unavailable', async (context) => {
+  if (process.platform !== 'win32') {
+    context.skip('Windows-only missing-taskkill coverage')
+    return
+  }
+  const savedPath = process.env.Path
+  const savedPathUpper = process.env.PATH
+  process.env.Path = ''
+  process.env.PATH = ''
+  const startedAt = Date.now()
+  try {
+    const result = await runSmartSearchCli({
+      command: 'search',
+      input: '__slow__',
+      config: mockConfig({ timeoutMs: 1_000 }),
+    })
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'SMART_SEARCH_TIMEOUT')
+    assert.ok(Date.now() - startedAt < 2_200, 'termination must not wait for the hard deadline')
+  } finally {
+    if (savedPath === undefined) delete process.env.Path
+    else process.env.Path = savedPath
+    if (savedPathUpper === undefined) delete process.env.PATH
+    else process.env.PATH = savedPathUpper
+  }
 })
 
 test('terminates a running command when the DSH execution signal is cancelled', async () => {
@@ -303,4 +347,27 @@ test('does not pass positional input for doctor command when input is empty', as
   assert.equal(result.ok, true)
   assert.equal(result.result.input, '')
   assert.deepEqual(result.result.args, ['--format', 'json'])
+})
+
+test('resolves an explicit config directory before the environment and home defaults', () => {
+  const base = path.join(os.tmpdir(), 'smart-search-resolution')
+  assert.equal(resolveConfigDir(path.join(base, 'explicit'), { DSH_SMART_SEARCH_HOME: path.join(base, 'env') }), path.join(base, 'explicit'))
+  assert.equal(resolveConfigDir('', { DSH_SMART_SEARCH_HOME: path.join(base, 'env') }), path.join(base, 'env'))
+  assert.equal(resolveConfigDir(undefined, {}), path.join(os.homedir(), '.dsh', 'smart-search'))
+  assert.throws(() => resolveConfigDir('bad\0path'), /NUL/)
+})
+
+test('passes the resolved config directory to the child process', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smart-search-config-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const fixture = path.join(dir, 'echo-config.mjs')
+  fs.writeFileSync(fixture, 'process.stdout.write(JSON.stringify({ ok: true, dir: process.env.SMART_SEARCH_CONFIG_DIR }))')
+  const result = await runSmartSearchCli({
+    command: 'doctor',
+    input: '',
+    config: mockConfig({ executableArgs: [fixture], configDir: dir }),
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.result.dir, path.resolve(dir))
 })

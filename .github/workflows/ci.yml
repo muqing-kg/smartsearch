@@ -82,6 +82,43 @@ jobs:
             git diff-tree --check --root -r --no-commit-id HEAD
           fi
 
+  plugin-windows:
+    name: Windows / Node 24 / bundled DSH plugin
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.3"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Python build environment
+        uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --extra dev --extra build
+
+      - name: Build the bundled runtime
+        run: npm --prefix packages/smart-search-dsh run build:runtime
+
+      - name: Test the plugin and real tool schema contract
+        env:
+          SMART_SEARCH_TEST_PYTHON: .venv/Scripts/python.exe
+        run: npm --prefix packages/smart-search-dsh test
+
+      - name: Verify the packaged runtime
+        run: npm --prefix packages/smart-search-dsh run verify:runtime
+
+      - name: Check the publishable package contents
+        run: npm --prefix packages/smart-search-dsh run check:package
+
   binaries:
     uses: ./.github/workflows/npm-binaries.yml
     with:

@@ -448,7 +448,8 @@ public sealed partial class MainWindow : Window
             return;
         var kind = Text(field, "kind");
         var flags = Items(field, "flags").Select(value => value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty).Where(flag => !string.IsNullOrWhiteSpace(flag)).ToList();
-        _commandArguments.Add(new CommandArgument(name, flags, kind.Equals("bool", StringComparison.OrdinalIgnoreCase), Bool(field, "multiple"), Bool(field, "required")));
+        var nargs = Text(field, "nargs");
+        _commandArguments.Add(new CommandArgument(name, flags, kind.Equals("bool", StringComparison.OrdinalIgnoreCase), Bool(field, "multiple"), Bool(field, "required"), nargs is "+" or "*"));
         var group = new StackPanel { Spacing = 4 };
         group.Children.Add(new TextBlock { Text = Text(field, "label", name), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         var help = Text(field, "help");
@@ -1580,7 +1581,7 @@ public sealed partial class MainWindow : Window
 
     private static string ProviderLabel(string provider) => provider switch
     {
-        "openai-compatible" => L("OpenAI 兼容接口"), "xai-responses" => "xAI", "exa" => "Exa",
+        "openai-compatible" => L("OpenAI 兼容接口"), "exa" => "Exa",
         "context7" => "Context7", "tavily" => "Tavily", "jina" => "Jina", "firecrawl" => "Firecrawl", "deepseek" => "DeepSeek",
         "zhipu" => L("智谱"), "zhipu-mcp" => L("智谱 Coding Plan"), "zhipu-mcp-reader" => L("智谱网页阅读"),
         "anysearch" => L("AnySearch · 实验性"), "sciverse" => L("SciVerse · 实验性"), _ => provider

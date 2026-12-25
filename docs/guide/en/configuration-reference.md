@@ -8,21 +8,15 @@ Generated from current configuration metadata. Active keys appear below. Retired
 
 | Key | Purpose and conditions | Type / values | Default |
 | --- | --- | --- | --- |
-| `XAI_API_KEY` | Fill this to use xAI for main search. Either this or the OpenAI-compatible block below is enough. | `secret` | Not set |
-| `XAI_API_URL` | Leave it alone unless you go through a proxy or relay. | `url` | `https://api.x.ai/v1` |
-| `XAI_MODEL` | Leave empty for the default model. | `text` | `grok-4-fast` |
-| `XAI_TOOLS` | Comma separated. web_search and x_search are the supported values. | `web_search, x_search` | `web_search,x_search` |
-| `XAI_REASONING_EFFORT` | Allowed values: none / low / medium / high / xhigh, depending on the model (for example, xhigh needs grok-4.6 or later, and none only works on models that can turn reasoning off, such as grok-4.3); leave empty to omit reasoning.effort. | `text` | Not set |
-| `XAI_STREAM` | When on, xAI requests in search and research use stream=true; --stream / --no-stream overrides a single run. A failed stream is not retried without streaming. | `bool` | `false` |
 | `OPENAI_COMPATIBLE_API_URL` | Any OpenAI-protocol service works. Counts as configured only together with the key below. | `url` | Not set |
 | `OPENAI_COMPATIBLE_API_KEY` | The link below is OpenAI's own. Using a relay or another provider? Get the key from them instead. | `secret` | Not set |
 | `OPENAI_COMPATIBLE_MODEL` | Whatever your provider documents, e.g. gpt-4o or deepseek-chat. | `text` | Not set |
 | `OPENAI_COMPATIBLE_FALLBACK_MODELS` | Comma separated. Tried in order when the main model is unavailable. | `csv` | Not set |
-| `OPENAI_COMPATIBLE_API_MODE` | Most services want chat-completions. For models such as gpt-6.1-sol that only search through Responses, choose responses and set the tools below to web_search. | `chat-completions, responses` | `chat-completions` |
-| `OPENAI_COMPATIBLE_TOOLS` | Leave empty to send no tool. Only with API mode responses, and sent with search requests only. Enter web_search to let models such as gpt-6.1-sol search with an official OpenAI key; enter web_search_preview for relays that only know the older name; keep it empty for models that search on their own, such as gpt-5-search-api. | `csv` | Not set |
+| `OPENAI_COMPATIBLE_API_MODE` | Most services want chat-completions. For models such as gpt-6.1-sol that only search through Responses, choose responses and set the tools below to web_search; use web_search_preview for upstreams that only recognize the older name. | `chat-completions, responses` | `chat-completions` |
+| `OPENAI_COMPATIBLE_TOOLS` | Leave empty to send no tool. Only with API mode responses, and sent with search requests only. Use web_search, web_search_preview, or x_search as supported by the upstream, separated by commas. If the upstream rejects x_search while a web-search tool is also configured, the request retries without x_search. Actual tool availability depends on the model and relay; keep it empty for models that search on their own. | `csv` | Not set |
 | `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH` | Off by default: search requests carry the tools without forcing them, answers are accepted as before, and web_search_verified in the attempt record shows whether a completed web_search call was seen. On, requests add tool_choice=required and an answer without a completed call is a quality_error. Needs API mode responses and the tools above set to web_search or web_search_preview; keep it off for relays that answer tool_choice with 400/422. | `bool` | `false` |
-| `OPENAI_COMPATIBLE_STREAM` | Some services only think for long under streaming. | `bool` | `false` |
-| `XAI_ENABLED` | Disabling keeps the configuration and stops requests. Takes effect after saving changes. | `bool` | `true` |
+| `OPENAI_COMPATIBLE_REASONING_EFFORT` | Optional none, low, medium, high, or xhigh; support depends on the model and upstream. Leave empty to omit it. Requires Responses API mode. | `text` | Not set |
+| `OPENAI_COMPATIBLE_STREAM` | Prefers streaming for main-search requests in both chat and Responses modes. Falls back to a non-streaming retry on timeouts, network errors, some server errors, stream parsing failures, or when the stream breaker is open. Cancellation is not retried. | `bool` | `false` |
 | `OPENAI_COMPATIBLE_ENABLED` | Disabling keeps the configuration and stops requests. Takes effect after saving changes. | `bool` | `true` |
 
 ## Providers

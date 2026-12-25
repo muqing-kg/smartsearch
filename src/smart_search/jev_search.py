@@ -111,8 +111,8 @@ def _reading_urls(svc: Any, query: str, evidence: list[dict], retry_read_urls: s
 def available_channels(svc: Any, query: str, evidence: list[dict], providers: str = "auto", *, queries: list[dict] | None = None, include_cooldown: bool = False, retry_read_urls: set[str] | None = None) -> list[dict]:
     """Only configured, enabled, allowed operations enter the model's state."""
     provider_filter = svc._parse_provider_filter(providers)
-    disabled = set(svc.config.research_disabled_providers)
-    preferred = svc.config.research_preferred_providers
+    preferred, disabled, _ = svc._safe_provider_overrides()
+    disabled = set(disabled)
     queries = queries or [{"query": query, "reason": source_message('original question'), "subquestion_id": ""}]
     discovery = [*evidence, *linked_sources(evidence, query)]
     urls = _reading_urls(svc, query, discovery, retry_read_urls)
@@ -264,7 +264,8 @@ class ChannelExecutor:
         provider = channel["provider"]
         operation = channel["operation"]
         # Check again immediately before dispatch; model output never selects a fallback.
-        if (not svc._provider_configured(provider) or provider in svc.config.research_disabled_providers
+        disabled = set(svc._safe_provider_overrides()[1])
+        if (not svc._provider_configured(provider) or provider in disabled
                 or svc._provider_health_status(provider).get("state") == "cooldown"):
             raise ProviderCallError("provider_error", source_message('Selected channel is no longer enabled'))
         if operation == "fetch":
@@ -305,7 +306,7 @@ class ChannelExecutor:
             results = _check_data(await svc.anysearch_search(query, max_results=self.count)).get("results", [])
         elif provider == "context7":
             results = await self._context7(query)
-        elif provider in {"xai-responses", "openai-compatible"}:
+        elif provider == "openai-compatible":
             configs = svc._main_search_provider_configs(model_override=self.model, providers=provider)
             if self.stream is not None:
                 configs[0]["stream"] = self.stream
@@ -461,7 +462,7 @@ class ChannelExecutor:
         return [{"url": f"context7:{library['id']}", "title": library.get("title", ""), "content": content}]
 
     def synthesis_config(self, providers: str) -> dict | None:
-        disabled = set(self.svc.config.research_disabled_providers)
+        disabled = set(self.svc._safe_provider_overrides()[1])
         dedicated = self.client.settings.dedicated_synthesis_config()
         if dedicated is None or "jev-synthesis" in disabled:
             return None

@@ -7,7 +7,6 @@ from smart_search.config import config
 
 
 PROVIDERS = [
-    ("xai-responses", "XAI_ENABLED", "XAI_API_KEY", "main_search"),
     ("openai-compatible", "OPENAI_COMPATIBLE_ENABLED", "OPENAI_COMPATIBLE_API_KEY", "main_search"),
     ("context7", "CONTEXT7_ENABLED", "CONTEXT7_API_KEY", "docs_search"),
     ("exa", "EXA_ENABLED", "EXA_API_KEY", "docs_search"),
@@ -52,10 +51,12 @@ def test_saved_switch_removes_channel_and_reenable_restores_it(configured_provid
 
 @pytest.mark.asyncio
 async def test_disabled_primary_is_removed_before_model_resolution(configured_providers):
-    config.set_config_value("XAI_ENABLED", "false")
-    config.set_config_value("XAI_TOOLS", "web_search")
+    config.set_config_value("OPENAI_COMPATIBLE_API_MODE", "responses")
+    config.set_config_value("OPENAI_COMPATIBLE_TOOLS", "web_search")
     configs = service._main_search_provider_configs()
     assert [item["provider"] for item in configs] == ["openai-compatible"]
+    assert configs[0]["api_mode"] == "responses"
+    assert configs[0]["tools"] == ["web_search"]
     config.set_config_value("OPENAI_COMPATIBLE_ENABLED", "false")
     assert not service._main_search_provider_configs()
     result = await service.search("test query", providers="xai,openai")

@@ -203,7 +203,7 @@ ssh -L 8765:127.0.0.1:8765 用户@主机      # 然后在本地打开打印出�
 | `doctor` | `d` | 配置和连通性检查 |
 | `setup` | `init` | 配置向导 |
 | `config` | `cfg` | 本机配置读写 |
-| `model` | `mdl` | 查看显式 provider 模型；修改请用 `config set XAI_MODEL` 或 `OPENAI_COMPATIBLE_MODEL` |
+| `model` | `mdl` | 查看显式 provider 模型；修改主搜索模型请用 `config set OPENAI_COMPATIBLE_MODEL` |
 | `providers` | `prov` | 查看（`status`）或清除（`reset`）可选 provider 的失败冷却记录 |
 | `smoke` | `sm` | provider 路由冒烟测试 |
 | `regression` | `reg` | 离线回归测试 |

@@ -266,7 +266,7 @@ async def test_sciverse_relation_combinations_use_current_unique_id_payload(
 async def test_sciverse_http_errors_map_to_contract_error_types(monkeypatch, status_code, expected):
     FakeSciverseClient.response = httpx.Response(
         status_code,
-        text=f"failure without sciverse-test-secret",
+        text="failure without sciverse-test-secret",
         request=httpx.Request("GET", "https://api.sciverse.space/meta-catalog"),
     )
     monkeypatch.setattr("smart_search.providers.sciverse.httpx.AsyncClient", FakeSciverseClient)

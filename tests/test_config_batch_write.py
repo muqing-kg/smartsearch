@@ -26,15 +26,15 @@ def test_batch_update_writes_once(cfg, monkeypatch):
         "EXA_API_KEY": "exa-key",
         "CONTEXT7_API_KEY": "c7-key",
         "TAVILY_API_KEY": "tv-key",
-        "XAI_API_KEY": "xai-key",
+        "OPENAI_COMPATIBLE_API_KEY": "relay-key",
     })
 
     assert result["ok"] is True
-    assert result["saved"] == ["CONTEXT7_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "XAI_API_KEY"]
+    assert result["saved"] == ["CONTEXT7_API_KEY", "EXA_API_KEY", "OPENAI_COMPATIBLE_API_KEY", "TAVILY_API_KEY"]
     assert len(calls) == 1, "a batch must not read-modify-write once per key"
     saved = json.loads(cfg.config_file.read_text(encoding="utf-8"))
     assert saved["EXA_API_KEY"] == "exa-key"
-    assert saved["XAI_API_KEY"] == "xai-key"
+    assert saved["OPENAI_COMPATIBLE_API_KEY"] == "relay-key"
 
 
 def test_batch_update_rejects_whole_batch_on_one_bad_value(cfg):

@@ -47,10 +47,6 @@
     "\n证据：{0}",
     "\nEvidence: {0}"
   ],
-  "\nIf unsure: first configure main_search + docs_search + web_fetch.\n  main_search: xAI Responses, or OpenAI-compatible (example: https://api.openai.com/v1)\n  docs_search: Context7 for docs/API first; add Exa for official domains, papers, and low-noise discovery.\n  web_fetch: official Tavily endpoint is https://api.tavily.com; pooled endpoints use https://<host>/api/tavily.\n  intent embeddings: recommended SiliconFlow + Qwen/Qwen3-Embedding-8B; setup auto-fills threshold=0.475 and margin=0.053.\n  Use keys from your own provider consoles. Zhipu / Firecrawl can be added later.\n": [
-    "\n不知道怎么填: 先配齐 main_search + docs_search + web_fetch。\n  main_search: xAI Responses，或 OpenAI-compatible（示例: https://api.openai.com/v1）\n  docs_search: 文档/API 优先 Context7；官方域名、论文和低噪声发现再配 Exa。\n  web_fetch: Tavily 官方地址是 https://api.tavily.com；号池填 https://<host>/api/tavily。\n  intent embeddings: 推荐 SiliconFlow + Qwen/Qwen3-Embedding-8B，setup 会自动补 threshold=0.475、margin=0.053。\n  key 都填你自己控制台里的；Zhipu / Firecrawl 可以之后再补。\n",
-    "\nIf unsure: first configure main_search + docs_search + web_fetch.\n  main_search: xAI Responses, or OpenAI-compatible (example: https://api.openai.com/v1)\n  docs_search: Context7 for docs/API first; add Exa for official domains, papers, and low-noise discovery.\n  web_fetch: official Tavily endpoint is https://api.tavily.com; pooled endpoints use https://<host>/api/tavily.\n  intent embeddings: recommended SiliconFlow + Qwen/Qwen3-Embedding-8B; setup auto-fills threshold=0.475 and margin=0.053.\n  Use keys from your own provider consoles. Zhipu / Firecrawl can be added later.\n"
-  ],
   "\nIndependent installation directory: ": [
     "\n独立安装目录：",
     "\nIndependent installation directory: "
@@ -103,14 +99,6 @@
     "\n正在更新，请保持 App 打开。",
     "\nUpdating. Keep the App open."
   ],
-  "\n[1/3 Required] main_search primary search\nPurpose: broad search answers and final synthesis.\nRecommended: choose xai for an xAI key, openai for a relay, or both for same-capability fallback.\n": [
-    "\n[1/3 必选] main_search 主搜索\n用途: 负责综合搜索回答和最终合成。\n推荐: 有 xAI key 选 xai；有中转服务选 openai；两者都配可以同能力兜底。\n",
-    "\n[1/3 Required] main_search primary search\nPurpose: broad search answers and final synthesis.\nRecommended: choose xai for an xAI key, openai for a relay, or both for same-capability fallback.\n"
-  ],
-  "\n[1/3 必选] main_search 主搜索\n用途: 负责综合搜索回答和最终合成。\n推荐: 有 xAI key 选 xai；有中转服务选 openai；两者都配可以同能力兜底。\n": [
-    "\n[1/3 必选] main_search 主搜索\n用途: 负责综合搜索回答和最终合成。\n推荐: 有 xAI key 选 xai；有中转服务选 openai；两者都配可以同能力兜底。\n",
-    "\n[1/3 Required] main_search primary search\nPurpose: broad search answers and final synthesis.\nRecommended: choose xai for an xAI key, openai for a relay, or both for same-capability fallback.\n"
-  ],
   "\n[2/3 Required] docs_search documentation search\nPurpose: official docs, SDKs, APIs, frameworks, and library references.\nRecommended: Context7 for docs/API/library intent; Exa for official domains, papers, and low-noise discovery.\n": [
     "\n[2/3 必选] docs_search 文档搜索\n用途: 查官方文档、SDK、API、框架和库说明。\n推荐: 文档/API/库优先 Context7；官方域名、论文和低噪声发现再配 Exa。\n",
     "\n[2/3 Required] docs_search documentation search\nPurpose: official docs, SDKs, APIs, frameworks, and library references.\nRecommended: Context7 for docs/API/library intent; Exa for official domains, papers, and low-noise discovery.\n"
@@ -154,10 +142,6 @@
   "\n下一步建议:\n  smart-search doctor --format json\n  smart-search smoke --mock --format json\n": [
     "\n下一步建议:\n  smart-search doctor --format json\n  smart-search smoke --mock --format json\n",
     "\nNext steps:\n  smart-search doctor --format json\n  smart-search smoke --mock --format json\n"
-  ],
-  "\n不知道怎么填: 先配齐 main_search + docs_search + web_fetch。\n  main_search: xAI Responses，或 OpenAI-compatible（示例: https://api.openai.com/v1）\n  docs_search: 文档/API 优先 Context7；官方域名、论文和低噪声发现再配 Exa。\n  web_fetch: Tavily 官方地址是 https://api.tavily.com；号池填 https://<host>/api/tavily。\n  intent embeddings: 推荐 SiliconFlow + Qwen/Qwen3-Embedding-8B，setup 会自动补 threshold=0.475、margin=0.053。\n  key 都填你自己控制台里的；Zhipu / Firecrawl 可以之后再补。\n": [
-    "\n不知道怎么填: 先配齐 main_search + docs_search + web_fetch。\n  main_search: xAI Responses，或 OpenAI-compatible（示例: https://api.openai.com/v1）\n  docs_search: 文档/API 优先 Context7；官方域名、论文和低噪声发现再配 Exa。\n  web_fetch: Tavily 官方地址是 https://api.tavily.com；号池填 https://<host>/api/tavily。\n  intent embeddings: 推荐 SiliconFlow + Qwen/Qwen3-Embedding-8B，setup 会自动补 threshold=0.475、margin=0.053。\n  key 都填你自己控制台里的；Zhipu / Firecrawl 可以之后再补。\n",
-    "\nIf unsure: first configure main_search + docs_search + web_fetch.\n  main_search: xAI Responses, or OpenAI-compatible (example: https://api.openai.com/v1)\n  docs_search: Context7 for docs/API first; add Exa for official domains, papers, and low-noise discovery.\n  web_fetch: official Tavily endpoint is https://api.tavily.com; pooled endpoints use https://<host>/api/tavily.\n  intent embeddings: recommended SiliconFlow + Qwen/Qwen3-Embedding-8B; setup auto-fills threshold=0.475 and margin=0.053.\n  Use keys from your own provider consoles. Zhipu / Firecrawl can be added later.\n"
   ],
   "\n保存完成。\n": [
     "\n保存完成。\n",
@@ -3239,10 +3223,6 @@
     "请填写“{0}”。",
     "Fill in “{0}”."
   ],
-  "Fill this to use xAI for main search. Either this or the OpenAI-compatible block below is enough.": [
-    "用 xAI 做主搜索时填这个。和下面的 OpenAI 兼容接口二选一即可。",
-    "Fill this to use xAI for main search. Either this or the OpenAI-compatible block below is enough."
-  ],
   "Filled in, unverified": [
     "已填写，未验证",
     "Filled in, unverified"
@@ -3346,10 +3326,6 @@
   "For pooled endpoints, paste the provider domain or URL, for example https://pool.example.com or https://pool.example.com/mcp; setup saves it as https://pool.example.com/api/tavily.\n": [
     "号池地址填服务商给你的域名或 URL，例如 https://pool.example.com 或 https://pool.example.com/mcp；setup 会保存为 https://pool.example.com/api/tavily。\n",
     "For pooled endpoints, paste the provider domain or URL, for example https://pool.example.com or https://pool.example.com/mcp; setup saves it as https://pool.example.com/api/tavily.\n"
-  ],
-  "Force stream=false for xAI Responses or OpenAI-compatible main search.": [
-    "强制 xAI Responses 或 OpenAI 兼容主搜索使用 stream=false。",
-    "Force stream=false for xAI Responses or OpenAI-compatible main search."
   ],
   "Full page URL, including http:// or https://.": [
     "完整网页地址，需带 http:// 或 https://。",
@@ -3458,10 +3434,6 @@
   "Independent user npm installation": [
     "npm 用户独立安装",
     "Independent user npm installation"
-  ],
-  "Inspect explicit provider models; use config set XAI_MODEL or OPENAI_COMPATIBLE_MODEL to change them.": [
-    "查看显式配置的服务商模型；通过 config set XAI_MODEL 或 OPENAI_COMPATIBLE_MODEL 修改。",
-    "Inspect explicit provider models; use config set XAI_MODEL or OPENAI_COMPATIBLE_MODEL to change them."
   ],
   "Inspect or clear the persisted failure cooldown for optional providers.": [
     "查看或清除可选服务商持久保存的失败冷却。",
@@ -3698,10 +3670,6 @@
   "Invalid TYPESAFE_MODEL: expected a model name.": [
     "无效的 TYPESAFE_MODEL：需要模型名称。",
     "Invalid TYPESAFE_MODEL: expected a model name."
-  ],
-  "Invalid XAI_TOOLS: {0}. Supported values: {1}": [
-    "无效的 XAI_TOOLS：{0}。支持：{1}",
-    "Invalid XAI_TOOLS: {0}. Supported values: {1}"
   ],
   "Invalid fallback mode: {0}": [
     "无效的回退模式：{0}",
@@ -4746,10 +4714,6 @@
   "strict 校验需要搜索服务独立检索到的来源；这次只有搜索模型自带的引用，不算独立证据。配置一个 web_search 提供方（例如 Tavily、智谱、元宝搜索）后再用 strict，或改用 balanced。": [
     "strict 校验需要搜索服务独立检索到的来源；这次只有搜索模型自带的引用，不算独立证据。配置一个 web_search 提供方（例如 Tavily、智谱、元宝搜索）后再用 strict，或改用 balanced。",
     "Strict validation needs sources that a search service retrieved on its own; this run only has the search model's own citations, which are not independent evidence. Configure a web_search provider (for example Tavily, Zhipu or Yuanbao Search) before using strict, or switch to balanced."
-  ],
-  "xai-responses 流式": [
-    "xai-responses 流式",
-    "xai-responses stream"
   ],
   "OpenAI 兼容回退": [
     "OpenAI 兼容回退",
@@ -5834,26 +5798,6 @@
   "Save TINYFISH_TIMEOUT_SECONDS.": [
     "保存 TINYFISH_TIMEOUT_SECONDS。",
     "Save TINYFISH_TIMEOUT_SECONDS."
-  ],
-  "Save XAI_API_KEY.": [
-    "保存 XAI_API_KEY。",
-    "Save XAI_API_KEY."
-  ],
-  "Save XAI_API_URL.": [
-    "保存 XAI_API_URL。",
-    "Save XAI_API_URL."
-  ],
-  "Save XAI_MODEL.": [
-    "保存 XAI_MODEL。",
-    "Save XAI_MODEL."
-  ],
-  "Save XAI_TOOLS.": [
-    "保存 XAI_TOOLS。",
-    "Save XAI_TOOLS."
-  ],
-  "Save XAI_STREAM.": [
-    "保存 XAI_STREAM。",
-    "Save XAI_STREAM."
   ],
   "Save ZHIPU_API_KEY.": [
     "保存 ZHIPU_API_KEY。",
@@ -7151,10 +7095,6 @@
     "安装包已校验 SHA256，但系统代码签名尚未验证。继续会关闭本 App 并启动当前用户安装器；按安装器提示完成后重新打开核对版本。",
     "The installer's SHA256 was verified, but its system code signature was not. Continuing will close this App and start the current-user installer. Follow its prompts, then reopen the App to check the version."
   ],
-  "The legacy default model command was removed. Use `smart-search config set XAI_MODEL <model>` or `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`.": [
-    "旧版默认模型命令已移除。请用 `smart-search config set XAI_MODEL <model>` 或 `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`。",
-    "The legacy default model command was removed. Use `smart-search config set XAI_MODEL <model>` or `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`."
-  ],
   "The link below is OpenAI's own. Using a relay or another provider? Get the key from them instead.": [
     "下面的链接是 OpenAI 官方的。用中转或第三方服务的话，key 去对应服务商那里拿。",
     "The link below is OpenAI's own. Using a relay or another provider? Get the key from them instead."
@@ -7515,14 +7455,6 @@
     "{0} 另外，联网搜索能力检查未通过：{1}。请求里已经带了 {2} 工具，可能是这个模型或中转站不支持 Responses 的联网工具；换一个支持的模型，或清空 OPENAI_COMPATIBLE_TOOLS 改用自带搜索的模型。",
     "{0} Also, the web search capability check did not pass: {1}. The request already carried the {2} tool, so this model or relay may not support Responses web search tools; switch to a model that does, or clear OPENAI_COMPATIBLE_TOOLS and use a model that searches on its own."
   ],
-  "{0} does not support x_search in XAI_TOOLS (HTTP 400). Only the official xAI API serves x_search; set XAI_TOOLS to web_search and try again.": [
-    "{0} 不支持 XAI_TOOLS 里的 x_search（HTTP 400）。x_search 只有 xAI 官方接口能用；把 XAI_TOOLS 改成 web_search 再试。",
-    "{0} does not support x_search in XAI_TOOLS (HTTP 400). Only the official xAI API serves x_search; set XAI_TOOLS to web_search and try again."
-  ],
-  "{0} 不支持 XAI_TOOLS 里的 x_search（HTTP 400）。x_search 只有 xAI 官方接口能用；把 XAI_TOOLS 改成 web_search 再试。": [
-    "{0} 不支持 XAI_TOOLS 里的 x_search（HTTP 400）。x_search 只有 xAI 官方接口能用；把 XAI_TOOLS 改成 web_search 再试。",
-    "{0} does not support x_search in XAI_TOOLS (HTTP 400). Only the official xAI API serves x_search; set XAI_TOOLS to web_search and try again."
-  ],
   "{0} 另外，联网搜索能力检查未通过：{1}。如果这个模型只能通过 Responses 的 web_search 工具联网（例如 OpenAI 官方的 gpt-6.1-sol），请设置 OPENAI_COMPATIBLE_API_MODE=responses 和 OPENAI_COMPATIBLE_TOOLS=web_search；中转站只认旧名时改用 web_search_preview。": [
     "{0} 另外，联网搜索能力检查未通过：{1}。如果这个模型只能通过 Responses 的 web_search 工具联网（例如 OpenAI 官方的 gpt-6.1-sol），请设置 OPENAI_COMPATIBLE_API_MODE=responses 和 OPENAI_COMPATIBLE_TOOLS=web_search；中转站只认旧名时改用 web_search_preview。",
     "{0} Also, the web search capability check did not pass: {1}. If this model can only search through the Responses web_search tool (for example OpenAI's gpt-6.1-sol), set OPENAI_COMPATIBLE_API_MODE=responses and OPENAI_COMPATIBLE_TOOLS=web_search; use web_search_preview for relays that only know the older name."
@@ -7838,10 +7770,6 @@
   "Use bundled backend": [
     "使用内置后端",
     "Use bundled backend"
-  ],
-  "Use stream=true for xAI Responses or OpenAI-compatible main search.": [
-    "为 xAI Responses 或 OpenAI 兼容主搜索使用 stream=true。",
-    "Use stream=true for xAI Responses or OpenAI-compatible main search."
   ],
   "Use the Smart Search skill to run the following command and report the actual version. Do not only inspect files, and do not search the web yet:\n": [
     "请使用 Smart Search 技能，先运行以下命令并告诉我实际版本，不要仅检查文件，也先不要发起联网搜索：\n",
@@ -8591,10 +8519,6 @@
     "OpenAI 兼容 API 模式",
     "openai-compatible API mode"
   ],
-  "xai-responses stream": [
-    "xai-responses 流式",
-    "xai-responses stream"
-  ],
   "openai-compatible fallback": [
     "OpenAI 兼容回退",
     "openai-compatible fallback"
@@ -8835,89 +8759,17 @@
     "web_search 网页补强",
     "web_search web reinforcement"
   ],
-  "xAI API Key": [
-    "xAI API Key",
-    "xAI API key"
-  ],
-  "xAI API key": [
-    "xAI API Key",
-    "xAI API key"
-  ],
-  "xAI API 地址": [
-    "xAI API 地址",
-    "xAI Responses API URL"
-  ],
-  "xAI Responses API URL": [
-    "xAI API 地址",
-    "xAI Responses API URL"
-  ],
-  "xAI Responses API is available (HTTP {0})": [
-    "xAI Responses API 可用 (HTTP {0})",
-    "xAI Responses API is available (HTTP {0})"
-  ],
   "{0} (sent: {1})": [
     "{0}（本次发送：{1}）",
     "{0} (sent: {1})"
-  ],
-  "xAI Responses stream returned no text": [
-    "xAI Responses 流式响应没有返回文本",
-    "xAI Responses stream returned no text"
-  ],
-  "xAI Responses API 可用 (HTTP {0})": [
-    "xAI Responses API 可用 (HTTP {0})",
-    "xAI Responses API is available (HTTP {0})"
   ],
   "{0}（本次发送：{1}）": [
     "{0}（本次发送：{1}）",
     "{0} (sent: {1})"
   ],
-  "xAI Responses 流式响应没有返回文本": [
-    "xAI Responses 流式响应没有返回文本",
-    "xAI Responses stream returned no text"
-  ],
-  "xAI Responses model": [
-    "xAI 模型",
-    "xAI Responses model"
-  ],
-  "xAI Responses tools": [
-    "xAI 联网工具",
-    "xAI Responses tools"
-  ],
-  "xAI reasoning effort": [
-    "xAI 推理强度",
-    "xAI reasoning effort"
-  ],
-  "xAI 推理强度": [
-    "xAI 推理强度",
-    "xAI reasoning effort"
-  ],
-  "Optional; when set, sends reasoning.effort in xAI Responses requests; omitted by default.": [
-    "可选；设置后在 xAI Responses 请求中发送 reasoning.effort，默认不发送。",
-    "Optional; when set, sends reasoning.effort in xAI Responses requests; omitted by default."
-  ],
   "只在 OPENAI_COMPATIBLE_API_MODE=responses 时把 OPENAI_COMPATIBLE_TOOLS 设为 web_search（或 web_search_preview）；其他情况留空。": [
     "只在 OPENAI_COMPATIBLE_API_MODE=responses 时把 OPENAI_COMPATIBLE_TOOLS 设为 web_search（或 web_search_preview）；其他情况留空。",
     "Use OPENAI_COMPATIBLE_TOOLS=web_search (or web_search_preview) only with OPENAI_COMPATIBLE_API_MODE=responses; otherwise leave it empty."
-  ],
-  "可选；设置后在 xAI Responses 请求中发送 reasoning.effort，默认不发送。": [
-    "可选；设置后在 xAI Responses 请求中发送 reasoning.effort，默认不发送。",
-    "Optional; when set, sends reasoning.effort in xAI Responses requests; omitted by default."
-  ],
-  "xAI Responses 模型": [
-    "xAI Responses 模型",
-    "xAI Responses model"
-  ],
-  "xAI 模型": [
-    "xAI 模型",
-    "xAI Responses model"
-  ],
-  "xAI 联网工具": [
-    "xAI 联网工具",
-    "xAI Responses tools"
-  ],
-  "xai-responses={0}": [
-    "xai-responses={0}",
-    "xai-responses={0}"
   ],
   "year_from must be an integer": [
     "year_from 必须是整数",
@@ -9399,10 +9251,6 @@
     "中文",
     "中文"
   ],
-  "为 xAI Responses 或 OpenAI 兼容主搜索使用 stream=true。": [
-    "为 xAI Responses 或 OpenAI 兼容主搜索使用 stream=true。",
-    "Use stream=true for xAI Responses or OpenAI-compatible main search."
-  ],
   "主搜索": [
     "主搜索",
     "Main search"
@@ -9710,26 +9558,6 @@
   "保存 TINYFISH_TIMEOUT_SECONDS。": [
     "保存 TINYFISH_TIMEOUT_SECONDS。",
     "Save TINYFISH_TIMEOUT_SECONDS."
-  ],
-  "保存 XAI_API_KEY。": [
-    "保存 XAI_API_KEY。",
-    "Save XAI_API_KEY."
-  ],
-  "保存 XAI_API_URL。": [
-    "保存 XAI_API_URL。",
-    "Save XAI_API_URL."
-  ],
-  "保存 XAI_MODEL。": [
-    "保存 XAI_MODEL。",
-    "Save XAI_MODEL."
-  ],
-  "保存 XAI_TOOLS。": [
-    "保存 XAI_TOOLS。",
-    "Save XAI_TOOLS."
-  ],
-  "保存 XAI_STREAM。": [
-    "保存 XAI_STREAM。",
-    "Save XAI_STREAM."
   ],
   "保存 ZHIPU_API_KEY。": [
     "保存 ZHIPU_API_KEY。",
@@ -10154,6 +9982,10 @@
   "参数无效，请检查必填项和参数范围。": [
     "参数无效，请检查必填项和参数范围。",
     "Invalid parameters. Check required fields and allowed ranges."
+  ],
+  "该命令不支持此选项。": [
+    "该命令不支持此选项。",
+    "This command does not support that option."
   ],
   "参数有误": [
     "参数有误",
@@ -11323,10 +11155,6 @@
     "引擎：`{0}`",
     "Engines: `{0}`"
   ],
-  "强制 xAI Responses 或 OpenAI 兼容主搜索使用 stream=false。": [
-    "强制 xAI Responses 或 OpenAI 兼容主搜索使用 stream=false。",
-    "Force stream=false for xAI Responses or OpenAI-compatible main search."
-  ],
   "归档包含特殊设备文件。": [
     "归档包含特殊设备文件。",
     "The archive contains special device files."
@@ -11839,10 +11667,6 @@
     "无效的 TYPESAFE_MODEL：需要模型名称。",
     "Invalid TYPESAFE_MODEL: expected a model name."
   ],
-  "无效的 XAI_TOOLS：{0}。支持：{1}": [
-    "无效的 XAI_TOOLS：{0}。支持：{1}",
-    "Invalid XAI_TOOLS: {0}. Supported values: {1}"
-  ],
   "无效的 {0} 值：{1}": [
     "无效的 {0} 值：{1}",
     "invalid {0} value: {1}"
@@ -12070,10 +11894,6 @@
   "旧版选择器；当前 API 对 authors 和 sources 返回 parameter_error。": [
     "旧版选择器；当前 API 对 authors 和 sources 返回 parameter_error。",
     "Legacy selector; authors and sources return parameter_error with the current API."
-  ],
-  "旧版默认模型命令已移除。请用 `smart-search config set XAI_MODEL <model>` 或 `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`。": [
-    "旧版默认模型命令已移除。请用 `smart-search config set XAI_MODEL <model>` 或 `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`。",
-    "The legacy default model command was removed. Use `smart-search config set XAI_MODEL <model>` or `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`."
   ],
   "时间：{0} · 来源：{1} · 范围：{2}": [
     "时间：{0} · 来源：{1} · 范围：{2}",
@@ -12802,10 +12622,6 @@
   "查看或清除可选服务商持久保存的失败冷却。": [
     "查看或清除可选服务商持久保存的失败冷却。",
     "Inspect or clear the persisted failure cooldown for optional providers."
-  ],
-  "查看显式配置的服务商模型；通过 config set XAI_MODEL 或 OPENAI_COMPATIBLE_MODEL 修改。": [
-    "查看显式配置的服务商模型；通过 config set XAI_MODEL 或 OPENAI_COMPATIBLE_MODEL 修改。",
-    "Inspect explicit provider models; use config set XAI_MODEL or OPENAI_COMPATIBLE_MODEL to change them."
   ],
   "查看版本说明": [
     "查看版本说明",
@@ -13614,10 +13430,6 @@
   "用 Exa 查找与 URL 相似的页面。": [
     "用 Exa 查找与 URL 相似的页面。",
     "Find pages similar to a URL with Exa."
-  ],
-  "用 xAI 做主搜索时填这个。和下面的 OpenAI 兼容接口二选一即可。": [
-    "用 xAI 做主搜索时填这个。和下面的 OpenAI 兼容接口二选一即可。",
-    "Fill this to use xAI for main search. Either this or the OpenAI-compatible block below is enough."
   ],
   "用于便携或测试安装的高级合成 home 目录覆盖；默认使用当前用户的 home 目录。": [
     "用于便携或测试安装的高级合成 home 目录覆盖；默认使用当前用户的 home 目录。",
@@ -18387,6 +18199,22 @@
     "接口连通，联网搜索探针未通过。",
     "Connectivity passed, but the web search probe did not pass."
   ],
+  "Connectivity passed, but the configured web search capability did not pass.": [
+    "接口连通，但已配置的联网搜索能力未通过检查。",
+    "Connectivity passed, but the configured web search capability did not pass."
+  ],
+  "Connectivity passed, but the configured tool capability did not pass.": [
+    "接口连通，但已配置的工具能力未通过检查。",
+    "Connectivity passed, but the configured tool capability did not pass."
+  ],
+  "{0} Configured web search capability did not pass: {1}": [
+    "{0} 已配置的联网搜索能力未通过检查：{1}",
+    "{0} Configured web search capability did not pass: {1}"
+  ],
+  "{0} Configured tool capability did not pass: {1}": [
+    "{0} 已配置的工具能力未通过检查：{1}",
+    "{0} Configured tool capability did not pass: {1}"
+  ],
   "{0} A web_search_call completed, but the answer did not pass the source check. Inspect the answer and its citations.": [
     "{0} 已观察到完成的 web_search_call，但回答未通过来源检查。请核对回答及其引用。",
     "{0} A web_search_call completed, but the answer did not pass the source check. Inspect the answer and its citations."
@@ -18398,5 +18226,201 @@
   "CONTEXT7_API_KEY is not set. Automatic routing skips Context7, but `context7-library` and `context7-docs` still work anonymously at a lower rate limit.": [
     "CONTEXT7_API_KEY 未设置。自动路由不会使用 Context7，但 `context7-library` 和 `context7-docs` 仍可匿名使用，限额较低。",
     "CONTEXT7_API_KEY is not set. Automatic routing skips Context7, but `context7-library` and `context7-docs` still work anonymously at a lower rate limit."
+  ],
+  "HTTP {0}; {1}": [
+    "HTTP {0}；{1}",
+    "HTTP {0}; {1}"
+  ],
+  "JEV 决策模型连接失败：{0}": [
+    "JEV 决策模型连接失败：{0}",
+    "JEV decision model connection failed: {0}"
+  ],
+  "JEV 决策模型连接成功": [
+    "JEV 决策模型连接成功",
+    "JEV decision model connection succeeded"
+  ],
+  "OPENAI_COMPATIBLE_REASONING_EFFORT only works with OPENAI_COMPATIBLE_API_MODE=responses. Set the API mode to responses, or clear OPENAI_COMPATIBLE_REASONING_EFFORT.": [
+    "OPENAI_COMPATIBLE_REASONING_EFFORT 仅支持 OPENAI_COMPATIBLE_API_MODE=responses。请将 API 模式设为 responses，或清除 OPENAI_COMPATIBLE_REASONING_EFFORT。",
+    "OPENAI_COMPATIBLE_REASONING_EFFORT only works with OPENAI_COMPATIBLE_API_MODE=responses. Set the API mode to responses, or clear OPENAI_COMPATIBLE_REASONING_EFFORT."
+  ],
+  "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true needs OPENAI_COMPATIBLE_API_MODE=responses and OPENAI_COMPATIBLE_TOOLS containing web_search or web_search_preview. Set both, or turn OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH off.": [
+    "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true 需要将 OPENAI_COMPATIBLE_API_MODE=responses，并在 OPENAI_COMPATIBLE_TOOLS 中包含 web_search 或 web_search_preview。请同时设置这两项，或关闭 OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH。",
+    "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true needs OPENAI_COMPATIBLE_API_MODE=responses and OPENAI_COMPATIBLE_TOOLS containing web_search or web_search_preview. Set both, or turn OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH off."
+  ],
+  "OpenAI-compatible reasoning effort is invalid.": [
+    "OpenAI 兼容推理强度无效。",
+    "OpenAI-compatible reasoning effort is invalid."
+  ],
+  "OpenAI-compatible tools and reasoning effort require API mode responses": [
+    "OpenAI 兼容联网工具和推理强度需要 API 模式 responses",
+    "OpenAI-compatible tools and reasoning effort require API mode responses"
+  ],
+  "Set OPENAI_COMPATIBLE_REASONING_EFFORT to none, low, medium, high, or xhigh together with OPENAI_COMPATIBLE_API_MODE=responses, or leave it empty.": [
+    "请将 OPENAI_COMPATIBLE_REASONING_EFFORT 设为 none、low、medium、high 或 xhigh，并与 OPENAI_COMPATIBLE_API_MODE=responses 配合使用，或留空。",
+    "Set OPENAI_COMPATIBLE_REASONING_EFFORT to none, low, medium, high, or xhigh together with OPENAI_COMPATIBLE_API_MODE=responses, or leave it empty."
+  ],
+  "TYPESAFE_API_KEY 未设置，决策模型不可用": [
+    "TYPESAFE_API_KEY 未设置，决策模型不可用",
+    "TYPESAFE_API_KEY is not set; the decision model is unavailable"
+  ],
+  "The legacy default model command was removed. Use `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`.": [
+    "已移除旧版默认模型命令。请使用 `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`。",
+    "The legacy default model command was removed. Use `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`."
+  ],
+  "Unsupported OpenAI-compatible reasoning effort: {0}": [
+    "不支持的 OpenAI 兼容推理强度：{0}",
+    "Unsupported OpenAI-compatible reasoning effort: {0}"
+  ],
+  "Unsupported OpenAI-compatible tools: {0}": [
+    "不支持这些 OpenAI 兼容联网工具：{0}",
+    "Unsupported OpenAI-compatible tools: {0}"
+  ],
+  "Use OPENAI_COMPATIBLE_TOOLS=web_search, web_search_preview, or x_search only with OPENAI_COMPATIBLE_API_MODE=responses; otherwise leave it empty.": [
+    "仅当 OPENAI_COMPATIBLE_API_MODE=responses 时使用 OPENAI_COMPATIBLE_TOOLS=web_search、web_search_preview 或 x_search；否则请留空。",
+    "Use OPENAI_COMPATIBLE_TOOLS=web_search, web_search_preview, or x_search only with OPENAI_COMPATIBLE_API_MODE=responses; otherwise leave it empty."
+  ],
+  "openai-compatible reasoning effort": [
+    "OpenAI 兼容推理强度",
+    "openai-compatible reasoning effort"
+  ],
+  "require_web_search needs a web_search or web_search_preview tool": [
+    "require_web_search 需要配置 web_search 或 web_search_preview 工具",
+    "require_web_search needs a web_search or web_search_preview tool"
+  ],
+  "{0} 不支持 x_search 联网工具（HTTP 400）。请去掉 x_search，改用 web_search 或 web_search_preview。": [
+    "{0} 不支持 x_search 联网工具（HTTP 400）。请去掉 x_search，改用 web_search 或 web_search_preview。",
+    "{0} does not support the x_search web tool (HTTP 400). Remove x_search and use web_search or web_search_preview instead."
+  ],
+  "Responses stream ended before a terminal event": [
+    "Responses stream ended before a terminal event",
+    "Responses stream ended before a terminal event"
+  ],
+  "OpenAI Chat stream ended before completion": [
+    "OpenAI Chat stream ended before completion",
+    "OpenAI Chat stream ended before completion"
+  ],
+  "OpenAI Chat stream ended with tool_calls but no tool calls were streamed": [
+    "OpenAI Chat stream ended with tool_calls but no tool calls were streamed",
+    "OpenAI Chat stream ended with tool_calls but no tool calls were streamed"
+  ],
+  "Responses response is missing a valid status": [
+    "Responses response is missing a valid status",
+    "Responses response is missing a valid status"
+  ],
+  "Malformed Responses payload: output was not a list": [
+    "Malformed Responses payload: output was not a list",
+    "Malformed Responses payload: output was not a list"
+  ],
+  "Malformed OpenAI Chat stream event: data was not an object": [
+    "Malformed OpenAI Chat stream event: data was not an object",
+    "Malformed OpenAI Chat stream event: data was not an object"
+  ],
+  "OpenAI Chat stream error: {0}": [
+    "OpenAI Chat stream error: {0}",
+    "OpenAI Chat stream error: {0}"
+  ],
+  "Malformed OpenAI Chat stream event: choices was not a list": [
+    "Malformed OpenAI Chat stream event: choices was not a list",
+    "Malformed OpenAI Chat stream event: choices was not a list"
+  ],
+  "Malformed OpenAI Chat stream event: choice was not an object": [
+    "Malformed OpenAI Chat stream event: choice was not an object",
+    "Malformed OpenAI Chat stream event: choice was not an object"
+  ],
+  "Malformed OpenAI Chat stream event: delta was not an object": [
+    "Malformed OpenAI Chat stream event: delta was not an object",
+    "Malformed OpenAI Chat stream event: delta was not an object"
+  ],
+  "Malformed Responses payload: output item was not an object": [
+    "Malformed Responses payload: output item was not an object",
+    "Malformed Responses payload: output item was not an object"
+  ],
+  "Malformed Responses payload: output item content was not a list": [
+    "Malformed Responses payload: output item content was not a list",
+    "Malformed Responses payload: output item content was not a list"
+  ],
+  "Malformed Responses payload: output_text was not a string": [
+    "Malformed Responses payload: output_text was not a string",
+    "Malformed Responses payload: output_text was not a string"
+  ],
+  "Malformed OpenAI Chat stream event: {0}": [
+    "Malformed OpenAI Chat stream event: {0}",
+    "Malformed OpenAI Chat stream event: {0}"
+  ],
+  "Malformed OpenAI Chat stream event: content was not a string": [
+    "Malformed OpenAI Chat stream event: content was not a string",
+    "Malformed OpenAI Chat stream event: content was not a string"
+  ],
+  "Malformed OpenAI Chat stream event: annotations was not a list": [
+    "Malformed OpenAI Chat stream event: annotations was not a list",
+    "Malformed OpenAI Chat stream event: annotations was not a list"
+  ],
+  "Malformed OpenAI Chat stream event: tool_calls was not a list": [
+    "Malformed OpenAI Chat stream event: tool_calls was not a list",
+    "Malformed OpenAI Chat stream event: tool_calls was not a list"
+  ],
+  "Malformed OpenAI Chat stream event: invalid finish_reason": [
+    "Malformed OpenAI Chat stream event: invalid finish_reason",
+    "Malformed OpenAI Chat stream event: invalid finish_reason"
+  ],
+  "OpenAI Chat stream ended with finish_reason={0}": [
+    "OpenAI Chat stream ended with finish_reason={0}",
+    "OpenAI Chat stream ended with finish_reason={0}"
+  ],
+  "OpenAI Chat returned an error: {0}": [
+    "OpenAI Chat returned an error: {0}",
+    "OpenAI Chat returned an error: {0}"
+  ],
+  "Malformed OpenAI Chat response: choice was not an object": [
+    "Malformed OpenAI Chat response: choice was not an object",
+    "Malformed OpenAI Chat response: choice was not an object"
+  ],
+  "Malformed OpenAI Chat response: message was not an object": [
+    "Malformed OpenAI Chat response: message was not an object",
+    "Malformed OpenAI Chat response: message was not an object"
+  ],
+  "Malformed OpenAI Chat response: tool_calls was not a list": [
+    "Malformed OpenAI Chat response: tool_calls was not a list",
+    "Malformed OpenAI Chat response: tool_calls was not a list"
+  ],
+  "Malformed OpenAI Chat response: function_call was not an object": [
+    "Malformed OpenAI Chat response: function_call was not an object",
+    "Malformed OpenAI Chat response: function_call was not an object"
+  ],
+  "OpenAI Chat completion ended with tool_calls but returned no tool calls": [
+    "OpenAI Chat completion ended with tool_calls but returned no tool calls",
+    "OpenAI Chat completion ended with tool_calls but returned no tool calls"
+  ],
+  "OpenAI Chat completion completed without content": [
+    "OpenAI Chat completion completed without content",
+    "OpenAI Chat completion completed without content"
+  ],
+  "OpenAI Chat response was not a JSON object": [
+    "OpenAI Chat response was not a JSON object",
+    "OpenAI Chat response was not a JSON object"
+  ],
+  "Malformed Responses payload: output content item was not an object": [
+    "Malformed Responses payload: output content item was not an object",
+    "Malformed Responses payload: output content item was not an object"
+  ],
+  "Malformed Responses payload: output_text content was missing string text": [
+    "Malformed Responses payload: output_text content was missing string text",
+    "Malformed Responses payload: output_text content was missing string text"
+  ],
+  "Malformed OpenAI Chat response: invalid finish_reason": [
+    "Malformed OpenAI Chat response: invalid finish_reason",
+    "Malformed OpenAI Chat response: invalid finish_reason"
+  ],
+  "OpenAI Chat completion ended with finish_reason={0}": [
+    "OpenAI Chat completion ended with finish_reason={0}",
+    "OpenAI Chat completion ended with finish_reason={0}"
+  ],
+  "OpenAI Chat completion returned a refusal without an answer": [
+    "OpenAI Chat completion returned a refusal without an answer",
+    "OpenAI Chat completion returned a refusal without an answer"
+  ],
+  "Malformed OpenAI Chat response: message content was not a string": [
+    "Malformed OpenAI Chat response: message content was not a string",
+    "Malformed OpenAI Chat response: message content was not a string"
   ]
 }

@@ -1,5 +1,4 @@
 import logging
-import os
 from datetime import datetime
 from .config import config
 

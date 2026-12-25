@@ -235,23 +235,25 @@ async def test_ordinary_search_reserves_time_for_same_capability_fallback(monkey
 @pytest.mark.parametrize("fallback", ["auto", "off"])
 async def test_source_free_model_uses_web_search_fallback(monkeypatch, fallback):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-test")
     called = []
 
     async def model(self, query, platform="", ctx=None):
-        called.append("xai-responses")
+        called.append("openai-compatible")
         return "我先检索权威来源。"
 
     async def tavily(*args, **kwargs):
         called.append("tavily")
         return [{"url": "https://example.org/source", "content": "Retrieved source"}]
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model)
     monkeypatch.setattr(service, "call_tavily_search", tavily)
     result = await service.search("Find this source", fallback=fallback)
 
-    assert called == (["xai-responses", "tavily"] if fallback == "auto" else ["xai-responses"])
+    assert called == (["openai-compatible", "tavily"] if fallback == "auto" else ["openai-compatible"])
     assert result["ok"] == (fallback == "auto")
     assert result["error_type"] == ("" if fallback == "auto" else "evidence_error")
     assert result["sources_count"] == (1 if fallback == "auto" else 0)
@@ -265,7 +267,9 @@ async def test_source_free_model_uses_web_search_fallback(monkeypatch, fallback)
 @pytest.mark.asyncio
 async def test_ordinary_search_reserves_time_for_answer_family_fallback(monkeypatch):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-test")
     monkeypatch.setattr(service.SearchBudget, "remaining_seconds", lambda self: 0.4)
 
@@ -275,13 +279,13 @@ async def test_ordinary_search_reserves_time_for_answer_family_fallback(monkeypa
     async def tavily(*args, **kwargs):
         return [{"url": "https://example.org/source", "content": "Fallback source"}]
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model)
     monkeypatch.setattr(service, "call_tavily_search", tavily)
     result = await asyncio.wait_for(service.search("Find this source", fallback="auto", timeout_seconds=0.4), 1)
 
     assert result["ok"]
     assert "Fallback source" in result["content"]
-    assert [item["provider"] for item in result["provider_attempts"]] == ["xai-responses", "tavily"]
+    assert [item["provider"] for item in result["provider_attempts"]] == ["openai-compatible", "tavily"]
     assert result["provider_attempts"][0]["error_type"] == "timeout"
     assert result["provider_attempts"][1]["status"] == "ok"
     retrieval = next(item for item in result["phase_attempts"] if item["phase"] == "retrieval")
@@ -340,96 +344,85 @@ async def test_empty_context7_document_does_not_become_a_read_citation(monkeypat
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fallback", ["auto", "off"])
-@pytest.mark.parametrize("primary", ["openai-compatible", "xai-responses"])
-async def test_model_answer_without_sources_uses_same_capability_fallback(monkeypatch, primary, fallback):
+async def test_model_answer_without_sources_uses_model_fallback(monkeypatch, fallback):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", primary)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "primary-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_FALLBACK_MODELS", "backup-model")
     monkeypatch.setenv("SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS", "300")
     monkeypatch.setenv("SMART_SEARCH_PROVIDER_FAILURE_THRESHOLD", "1")
     called = []
-    backup = "xai-responses" if primary == "openai-compatible" else "openai-compatible"
 
     async def search(self, query, platform="", ctx=None):
-        provider = "openai-compatible" if isinstance(self, service.OpenAICompatibleSearchProvider) else "xai-responses"
-        called.append(provider)
-        if provider == primary:
+        called.append(self.model)
+        if self.model == "primary-model":
             return "我先检索权威来源。"
         return 'Retrieved answer.\n\nsources([{"url":"https://example.org/source","title":"Source"}])'
 
     monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", search)
     result = await service.search("Find this source", fallback=fallback)
 
-    assert called == ([primary, backup] if fallback == "auto" else [primary])
+    assert called == (["primary-model", "backup-model"] if fallback == "auto" else ["primary-model"])
     assert result["ok"] == (fallback == "auto")
     assert result["error_type"] == ("" if fallback == "auto" else "evidence_error")
     assert {item["capability"] for item in result["provider_attempts"]} == {"main_search"}
-    attempt = [item for item in result["provider_attempts"] if item["provider"] == primary][-1]
+    attempt = [item for item in result["provider_attempts"] if item["model"] == "primary-model"][-1]
     assert attempt["status"] == "empty"
     assert attempt["error_type"] == "evidence_error"
     assert attempt["error"] == "Search model answer contained no source URLs"
     assert attempt["result_count"] == 0
     assert "我先检索" not in result["content"]
-    health = service._provider_health_status(primary)
+    health = service._provider_health_status("openai-compatible")
     assert health["state"] == "closed"
     assert health["consecutive_failures"] == 0
     if fallback == "auto":
         assert result["content"] == "Retrieved answer."
-        assert result["provider"] == backup
+        assert result["provider"] == "openai-compatible"
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fallback", ["auto", "off"])
-@pytest.mark.parametrize("primary", ["openai-compatible", "xai-responses"])
 @pytest.mark.parametrize("answer, reason, message", [
     ("NO_WEB_SEARCH", "no_web_search", "Search model reported that it has no web search access"),
     ("I'll look up this on https://example.org/page.", "preface_only", "Search model returned only a preface announcing a search"),
 ])
-async def test_model_answer_quality_uses_same_capability_fallback(monkeypatch, primary, fallback, answer, reason, message):
+async def test_model_answer_quality_uses_model_fallback(monkeypatch, fallback, answer, reason, message):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "chat-completions")
-    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "test-model")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_MODEL", "test-model")
-    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", primary)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "primary-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_FALLBACK_MODELS", "backup-model")
     called = []
-    backup = "xai-responses" if primary == "openai-compatible" else "openai-compatible"
 
     async def search(self, query, platform="", ctx=None):
-        provider = "openai-compatible" if isinstance(self, service.OpenAICompatibleSearchProvider) else "xai-responses"
-        called.append(provider)
-        if provider == primary:
+        called.append(self.model)
+        if self.model == "primary-model":
             return answer
         return 'Retrieved answer.\n\nsources([{"url":"https://example.org/source","title":"Source"}])'
 
     monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", search)
     result = await service.search("Find this source", fallback=fallback)
 
-    assert called == ([primary, backup] if fallback == "auto" else [primary])
+    assert called == (["primary-model", "backup-model"] if fallback == "auto" else ["primary-model"])
     assert result["ok"] == (fallback == "auto")
-    attempt = [item for item in result["provider_attempts"] if item["provider"] == primary][-1]
+    attempt = [item for item in result["provider_attempts"] if item["model"] == "primary-model"][-1]
     assert attempt["status"] == "empty"
     assert attempt["error_type"] == "evidence_error"
     assert attempt["error"] == message
     assert attempt["result_count"] == 0
     if fallback == "auto":
         assert result["content"] == "Retrieved answer."
-        assert result["provider"] == backup
+        assert result["provider"] == "openai-compatible"
         assert result["answer_check"]["status"] == "passed"
     else:
         assert result["answer_check"] == {
-            "status": "rejected", "method": "local", "reason": reason, "provider": primary,
-            "api_mode": "chat-completions" if primary == "openai-compatible" else "xai-responses", "model": "test-model",
+            "status": "rejected", "method": "local", "reason": reason, "provider": "openai-compatible",
+            "api_mode": "chat-completions", "model": "primary-model",
         }
         assert any("Search model answer rejected" in warning for warning in result["warnings"])
-        if primary == "openai-compatible":
-            assert any("OPENAI_COMPATIBLE_API_MODE=responses" in warning for warning in result["warnings"])
+        assert any("OPENAI_COMPATIBLE_API_MODE=responses" in warning for warning in result["warnings"])
 
 
 @pytest.mark.asyncio
@@ -451,19 +444,16 @@ async def test_rejected_model_answer_keeps_degraded_reason(monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("provider", ["openai-compatible", "xai-responses"])
-async def test_model_answer_rejects_think_only_urls(monkeypatch, provider):
+async def test_model_answer_rejects_think_only_urls(monkeypatch):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
 
     async def search(self, query, platform="", ctx=None):
         return "<think>参考 https://example.com/x</think>我先检索"
 
-    provider_type = service.OpenAICompatibleSearchProvider if provider == "openai-compatible" else service.XAIResponsesSearchProvider
-    monkeypatch.setattr(provider_type, "search", search)
-    result = await service.search("Find this source", providers=provider, fallback="off")
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off")
 
     assert result["ok"] is False
     assert result["error_type"] == "evidence_error"
@@ -471,7 +461,7 @@ async def test_model_answer_rejects_think_only_urls(monkeypatch, provider):
     assert result["sources"] == []
     assert result["provider_attempts"][0]["status"] == "empty"
     assert result["provider_attempts"][0]["error_type"] == "evidence_error"
-    assert service._provider_health_status(provider)["consecutive_failures"] == 0
+    assert service._provider_health_status("openai-compatible")["consecutive_failures"] == 0
     assert service._OPENAI_COMPATIBLE_MODEL_BREAKERS == {}
 
 
@@ -486,7 +476,7 @@ async def test_source_free_model_tries_configured_fallback(monkeypatch, fallback
     called, successes = [], []
     record_success = service._record_openai_model_success
 
-    def success(api_url, model, api_mode):
+    def success(api_url, model, api_mode, api_key):
         successes.append(model)
         record_success(api_url, model, api_mode)
 
@@ -522,27 +512,25 @@ async def test_source_free_model_tries_configured_fallback(monkeypatch, fallback
 
 
 @pytest.mark.asyncio
-async def test_source_free_xai_fallback_reports_openai_model_metadata(monkeypatch):
+async def test_source_free_model_fallback_reports_relay_model_metadata(monkeypatch):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_MODEL", "xai-model")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
-    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "primary-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_FALLBACK_MODELS", "relay-model")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
     called = []
 
     async def search(self, query, platform="", ctx=None):
         called.append(self.model)
-        if self.model == "xai-model":
+        if self.model == "primary-model":
             return "我先检索权威来源。"
         return 'Retrieved answer.\n\nsources([{"url":"https://example.org/source"}])'
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", search)
     monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
     result = await service.search("Find this source")
 
-    assert called == ["xai-model", "relay-model"]
+    assert called == ["primary-model", "relay-model"]
     assert result["ok"] is True
     assert result["provider"] == "openai-compatible"
     assert result["model"] == "relay-model"
@@ -553,11 +541,14 @@ async def test_source_free_xai_fallback_reports_openai_model_metadata(monkeypatc
 @pytest.mark.parametrize("mode", ["local", "jev"])
 @pytest.mark.parametrize("stream", [None, False, True])
 @pytest.mark.parametrize("effort", ["", "HIGH"])
-async def test_search_xai_stream_and_reasoning_effort(monkeypatch, mode, stream, effort):
+async def test_search_compatible_stream_and_reasoning_effort(monkeypatch, mode, stream, effort):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", mode)
     monkeypatch.setenv("TYPESAFE_API_KEY", "jev-test")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", effort)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_REASONING_EFFORT", effort)
     annotations = [{"type": "url_citation", "url": "https://example.org/source", "title": "Source"}]
     events = [
         {"type": "response.output_text.delta", "delta": "Retrieved "},
@@ -577,7 +568,7 @@ async def test_search_xai_stream_and_reasoning_effort(monkeypatch, mode, stream,
     def handler(request):
         payload = json.loads(request.content)
         requests.append(payload)
-        assert str(request.url) == "https://api.x.ai/v1/responses"
+        assert str(request.url) == "https://relay.example.org/v1/responses"
         if payload["stream"]:
             return httpx.Response(200, headers={"Content-Type": "text/event-stream"},
                                   text="".join(f"data: {json.dumps(event)}\n\n" for event in events))
@@ -588,9 +579,9 @@ async def test_search_xai_stream_and_reasoning_effort(monkeypatch, mode, stream,
     monkeypatch.setattr(JevClient, "_request", judge)
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler), **kwargs))
 
-    result = await service.search("Find this source", providers="xai-responses", fallback="off", stream=stream)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off", stream=stream)
 
-    assert result["ok"] is True
+    assert result["ok"] is True, result
     assert result["content"] == "Retrieved answer."
     assert result["primary_sources"][0]["url"] == "https://example.org/source"
     assert result["primary_sources"][0]["title"] == "Source"
@@ -608,10 +599,13 @@ async def test_search_xai_stream_and_reasoning_effort(monkeypatch, mode, stream,
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stream", [False, True])
-async def test_search_xai_unsupported_reasoning_fails_once(monkeypatch, stream):
+async def test_search_compatible_unsupported_reasoning_fails_once(monkeypatch, stream):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", "high")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_REASONING_EFFORT", "high")
     monkeypatch.setenv("SMART_SEARCH_RETRY_MAX_ATTEMPTS", "3")
     requests = []
     original_client = httpx.AsyncClient
@@ -623,7 +617,7 @@ async def test_search_xai_unsupported_reasoning_fails_once(monkeypatch, stream):
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler), **kwargs))
 
-    result = await service.search("Find this source", providers="xai-responses", fallback="off", stream=stream)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off", stream=stream)
 
     assert len(requests) == 1
     assert requests[0]["stream"] is stream
@@ -640,24 +634,30 @@ async def test_search_xai_unsupported_reasoning_fails_once(monkeypatch, stream):
     ("true", None, True), ("1", None, True), ("yes", None, True),
     ("true", False, False), ("false", True, True), ("", None, False),
 ])
-async def test_search_xai_stream_follows_xai_stream_unless_overridden(monkeypatch, xai_requests, configured, override, expected):
+async def test_search_compatible_stream_follows_config_unless_overridden(monkeypatch, relay_requests, configured, override, expected):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", configured)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_STREAM", configured)
 
-    result = await service.search("Find this source", providers="xai-responses", fallback="off", stream=override)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off", stream=override)
 
     assert result["ok"] is True
-    assert [payload["stream"] for payload in xai_requests] == [expected]
+    assert [payload["stream"] for payload in relay_requests] == [expected]
 
 
 @pytest.mark.asyncio
-async def test_strict_with_only_model_citations_says_what_strict_needs(monkeypatch, xai_requests):
+async def test_strict_with_only_model_citations_says_what_strict_needs(monkeypatch, relay_requests):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
 
-    balanced = await service.search("Find this source", providers="xai-responses", fallback="off", validation="balanced")
-    strict = await service.search("Find this source", providers="xai-responses", fallback="off", validation="strict")
+    balanced = await service.search("Find this source", providers="openai-compatible", fallback="off", validation="balanced")
+    strict = await service.search("Find this source", providers="openai-compatible", fallback="off", validation="strict")
 
     assert balanced["ok"] is True and balanced["sources"]
     assert strict["ok"] is False and strict["error_type"] == "evidence_error"
@@ -666,11 +666,14 @@ async def test_strict_with_only_model_citations_says_what_strict_needs(monkeypat
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stream", "transport"), [(True, "stream"), (False, "non_stream")])
-async def test_search_xai_attempt_reports_transport(monkeypatch, xai_requests, stream, transport):
+async def test_search_compatible_attempt_reports_transport(monkeypatch, relay_requests, stream, transport):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
 
-    result = await service.search("Find this source", providers="xai-responses", fallback="off", stream=stream)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off", stream=stream)
 
     assert [attempt["transport"] for attempt in result["provider_attempts"]] == [transport]
 
@@ -679,34 +682,34 @@ async def test_search_xai_attempt_reports_transport(monkeypatch, xai_requests, s
 @pytest.mark.parametrize(("configured", "override", "expected"), [
     ("true", None, True), ("true", False, False), ("", True, True), ("", None, False),
 ])
-async def test_research_xai_stream_follows_xai_stream_unless_overridden(monkeypatch, tmp_path, xai_requests, configured, override, expected):
+async def test_research_compatible_stream_follows_config_unless_overridden(monkeypatch, tmp_path, relay_requests, configured, override, expected):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", configured)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_STREAM", configured)
 
     await service.research("Find this source", budget="quick", evidence_dir=str(tmp_path), stream=override)
 
-    assert xai_requests and {payload["stream"] for payload in xai_requests} == {expected}
+    assert relay_requests and {payload["stream"] for payload in relay_requests} == {expected}
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("provider", ["openai-compatible", "xai-responses"])
-async def test_model_answer_with_sources_keeps_success(monkeypatch, provider):
+async def test_model_answer_with_sources_keeps_success(monkeypatch):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
 
     async def search(self, query, platform="", ctx=None):
         return 'Retrieved answer.\n\nsources([{"url":"https://example.org/source","title":"Source"}])'
 
-    provider_type = service.OpenAICompatibleSearchProvider if provider == "openai-compatible" else service.XAIResponsesSearchProvider
-    monkeypatch.setattr(provider_type, "search", search)
-    result = await service.search("Find this source", providers=provider, fallback="off")
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
+    result = await service.search("Find this source", providers="openai-compatible", fallback="off")
 
     assert result["ok"]
     assert result["content"] == "Retrieved answer."
-    assert result["provider"] == provider
+    assert result["provider"] == "openai-compatible"
     assert result["primary_sources_count"] == 1
     assert result["primary_sources"][0]["url"] == "https://example.org/source"
     assert result["primary_sources"][0]["kind"] == "citation"
@@ -720,28 +723,25 @@ async def test_model_answer_with_body_markdown_link_keeps_success_without_fallba
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "openai-compatible")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "primary-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_FALLBACK_MODELS", "backup-model")
     answer = "The [official guide](https://example.com/source) explains this behavior.\n\nAdditional explanation follows."
     called = []
 
     async def search(self, query, platform="", ctx=None):
-        called.append("openai-compatible")
+        called.append(self.model)
+        if self.model != "primary-model":
+            raise AssertionError("A body source URL must not trigger fallback")
         return answer
 
-    async def backup(self, query, platform="", ctx=None):
-        called.append("xai-responses")
-        raise AssertionError("A body source URL must not trigger fallback")
-
     monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", search)
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", backup)
     result = await service.search("Find this source")
 
     assert result["ok"]
     assert result["content"] == answer
     assert result["sources"] == []
     assert result["primary_sources"] == []
-    assert called == ["openai-compatible"]
+    assert called == ["primary-model"]
     assert not result["fallback_used"]
     assert len(result["provider_attempts"]) == 1
     assert result["provider_attempts"][0]["status"] == "ok"

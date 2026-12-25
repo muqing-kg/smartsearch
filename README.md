@@ -168,7 +168,7 @@ One provider per capability is enough. Enter keys on the App's **Providers** pag
 
 | Capability | Providers | What it does |
 | --- | --- | --- |
-| Main search | xAI, OpenAI-compatible API | A model searches the web and answers with citations |
+| Main search | OpenAI-compatible API | The only model-backed search channel, for OpenAI official, relays, and third-party endpoints; a model searches and answers with citations |
 | Documentation search | Context7, Exa | Library, API and official documentation pages |
 | Web search | Zhipu, Zhipu Coding Plan, Tavily, TinyFish, DeepSeek, Firecrawl, Yuanbao Search, SpecStream (experimental) | Discovers pages and excerpts |
 | Page fetching | Jina, Firecrawl, Zhipu page reading, Tavily, TinyFish, DeepSeek, SpecStream (experimental) | Reads a known URL as clean text |

@@ -36,7 +36,7 @@ function npmCliPath() {
 function scrubbedEnvironment(workDir) {
   const env = { ...process.env }
   for (const key of Object.keys(env)) {
-    if (/(?:api[_-]?key|token|secret|password|credential|authorization)/i.test(key) || /^(?:npm_config_|pnpm_|corepack_)/i.test(key)) {
+    if (/(?:api[_-]?key|token|secret|password|credential|authorization)/i.test(key) || /^(?:npm_config_|pnpm_|corepack_|smart_search_|dsh_smart_search_|NODE_OPTIONS$|NODE_PATH$)/i.test(key)) {
       delete env[key]
     }
   }
@@ -130,9 +130,18 @@ assert.ok(fs.existsSync(tarballPath), `npm pack did not create ${tarballPath}`)
 
 runDsh(['plugin', '--profile', profile, 'add', tarballPath])
 const installedDump = runDsh(['--profile', profile, '--dump-config'])
-assert.match(installedDump, /@konbakuyomu\/smart-search-dsh/)
+assert.match(installedDump, /@muqing-kg\/smart-search-dsh/)
 assert.match(installedDump, /id: smart-search-dsh/)
 
+// DSH supplies its tools package to installed plugins; the isolated direct-import check borrows that peer with its dependency graph.
+const hostToolsDir = path.resolve(path.dirname(dshEntry), '..', '..', 'dsh-tools')
+assert.ok(fs.existsSync(path.join(hostToolsDir, 'package.json')), `DSH tools package was not found next to ${dshEntry}`)
+const isolatedScopeDir = path.join(profileDir, 'node_modules', '@deepseek-ai')
+fs.mkdirSync(isolatedScopeDir, { recursive: true })
+const isolatedToolsLink = path.join(isolatedScopeDir, 'dsh-tools')
+if (!fs.existsSync(isolatedToolsLink)) {
+  fs.symlinkSync(hostToolsDir, isolatedToolsLink, 'junction')
+}
 const mockPath = path.join(packageRoot, 'scripts', 'mock-smart-search.mjs')
 const installedVerification = runNode(
   path.join(packageRoot, 'scripts', 'verify-installed-bundle.mjs'),
@@ -140,20 +149,26 @@ const installedVerification = runNode(
   { cwd: packageRoot, env },
 )
 assert.equal(JSON.parse(installedVerification).ok, true, 'installed bundle mock call did not pass')
+const installedRoot = path.join(profileDir, 'node_modules', '@muqing-kg', 'smart-search-dsh')
+runNode(
+  path.join(packageRoot, 'scripts', 'verify-runtime.mjs'),
+  ['--package-root', installedRoot],
+  { cwd: workDir, env },
+)
 
 runDsh(['plugin', '--profile', profile, 'remove', packageManifest.name])
 const removedDump = runDsh(['--profile', profile, '--dump-config'])
-assert.doesNotMatch(removedDump, /@konbakuyomu\/smart-search-dsh/)
+assert.doesNotMatch(removedDump, /@muqing-kg\/smart-search-dsh/)
 
 // Re-adding the exact packed version exercises the documented rollback path.
 runDsh(['plugin', '--profile', profile, 'add', tarballPath])
 const rollbackDump = runDsh(['--profile', profile, '--dump-config'])
-assert.match(rollbackDump, /@konbakuyomu\/smart-search-dsh/)
+assert.match(rollbackDump, /@muqing-kg\/smart-search-dsh/)
 assert.match(rollbackDump, /id: smart-search-dsh/)
 
 runDsh(['plugin', '--profile', profile, 'remove', packageManifest.name])
 const finalDump = runDsh(['--profile', profile, '--dump-config'])
-assert.doesNotMatch(finalDump, /@konbakuyomu\/smart-search-dsh/)
+assert.doesNotMatch(finalDump, /@muqing-kg\/smart-search-dsh/)
 
 const profileManifest = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8'))
 assert.equal(profileManifest.dependencies?.[packageManifest.name], undefined, 'removed bundle remains in profile dependencies')

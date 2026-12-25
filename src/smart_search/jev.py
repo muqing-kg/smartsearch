@@ -181,6 +181,7 @@ class JevClient:
                 value = usage.get(key) if isinstance(usage, dict) else None
                 if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                     record[key] = value
+            self.last_error = None
             return parsed
         except Exception as exc:
             error = provider_call_error(exc, additional_secrets=(self.settings.api_key,))

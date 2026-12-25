@@ -1,7 +1,6 @@
 from ..i18n import source_message
 import json
 import time
-from typing import Any
 
 import httpx
 

@@ -2,25 +2,23 @@
 
 > **Experimental.** This bundle is an experimental part of Smart Search. It is tested against a developer-preview DeepSeek Harness baseline; see [Compatibility](#compatibility).
 
-`@konbakuyomu/smart-search-dsh` is a separate DeepSeek Harness (DSH) bundle.
+`@muqing-kg/smart-search-dsh` is a separate DeepSeek Harness (DSH) bundle.
 It exposes bounded tools that invoke only the public Smart Search CLI JSON
-contract. It does not add DSH dependencies to the core `@konbakuyomu/smart-search`
-package.
+contract and carries its own Windows x64 Smart Search runtime. It does not add
+DSH dependencies to the core Smart Search package.
 
 ## Compatibility
 
-This bundle is tested against the developer-preview baseline
-`@deepseek-ai/dsh@0.1.1-rc.2` and its matching
-`@deepseek-ai/dsh-tools@0.1.1-rc.2` API. DSH is explicitly preview software;
-do not treat this as a compatibility promise for later RC, alpha, or stable
-releases without rerunning the isolated lifecycle check.
+This bundle targets `@deepseek-ai/dsh@0.3.0-rc.4` and its matching
+`@deepseek-ai/dsh-tools@0.3.0-rc.4` API. DSH is preview software; rerun the
+isolated lifecycle check against a different DSH release before relying on it.
 
 Both DSH packages are exact optional peers: the running Harness supplies them,
 so installing this bundle does not add a second DSH runtime to a profile.
 
 ## Install
 
-After `@konbakuyomu/smart-search-dsh` has been published to npm, DSH owns
+After `@muqing-kg/smart-search-dsh` has been published to npm, DSH owns
 profile creation, the profile `package.json`, bundle order,
 `pnpm-workspace.yaml`, and credentials. Until then, use the packed-tarball
 command below for local verification.
@@ -33,65 +31,83 @@ archive declares no install lifecycle script, so it does not add an
 Use DSH's public plugin command instead of editing those files yourself:
 
 ```sh
-dsh plugin --profile web add @konbakuyomu/smart-search-dsh@0.2.0
-dsh --profile web --dump-config
+dsh plugin --profile desktop add @muqing-kg/smart-search-dsh@0.5.3
+dsh --profile desktop --dump-config
 ```
 
 For a locally packed release candidate, replace the registry spec with the
 explicit tarball path:
 
 ```sh
-dsh plugin --profile web add ./konbakuyomu-smart-search-dsh-0.2.0.tgz
+dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.3.tgz
 ```
 
 The config dump should contain the `smart-search-dsh` row and
-`@konbakuyomu/smart-search-dsh` bundle layer. Importing the package does not
+`@muqing-kg/smart-search-dsh` bundle layer. Importing the package does not
 create or edit a DSH profile.
 
 ## Tools
 
-| Tool | Input | Public CLI call |
-| --- | --- | --- |
-| `smart_search_search` | required non-empty `query` | `smart-search search QUERY --timeout SECONDS --format json` |
-| `smart_search_fetch` | required credential-free absolute HTTP(S) `url` | `smart-search fetch URL --format json` |
-| `smart_search_route` | required non-empty `query` | `smart-search route QUERY --format json` |
-| `smart_search_deep` | required non-empty `query`, optional `budget` | `smart-search deep QUERY [--budget LEVEL] --format json` |
-| `smart_search_research` | required non-empty `query`, optional `budget` | `smart-search research QUERY [--budget LEVEL] --format json` |
-| `smart_search_map` | required credential-free absolute HTTP(S) `url` | `smart-search map URL --format json` |
-| `smart_search_exa_search` | required non-empty `query` | `smart-search exa-search QUERY --format json` |
-| `smart_search_zhipu_search` | required non-empty `query` | `smart-search zhipu-search QUERY --format json` |
-| `smart_search_context7_docs` | required non-empty `library_id` and `query` | `smart-search context7-docs LIBRARY_ID QUERY --format json` |
-| `smart_search_doctor` | none | `smart-search doctor --format json` |
-
-### Tool Categories
+The model receives one tool per saved Smart Search desktop catalog action.
+Tool schemas, required fields, choices, types, and advanced options come from
+that catalog; the catalog is bundled with the plugin, so tool discovery does
+not depend on the desktop process running.
 
 | Category | Tools | Purpose |
 | --- | --- | --- |
-| Core search | `smart_search_search`, `smart_search_fetch` | Broad web search and URL fetching |
+| Core search | `smart_search_search`, `smart_search_fetch` | Routed web search and reading a known URL |
 | Routing & planning | `smart_search_route`, `smart_search_deep` | Intent routing diagnostics and offline Deep Research planning |
-| Deep Research | `smart_search_research` | Live Deep Research execution with evidence synthesis |
-| Site mapping | `smart_search_map` | Documentation site / domain structure mapping |
-| Provider-specific | `smart_search_exa_search`, `smart_search_zhipu_search`, `smart_search_context7_docs` | Exa trusted-site, Zhipu Chinese-language, Context7 library/docs search |
+| Live research | `smart_search_research` | Multi-step evidence gathering and synthesis |
+| Site mapping | `smart_search_map` | Documentation site or domain structure discovery |
+| Exa | `smart_search_exa_search`, `smart_search_exa_similar` | Exa search with provider filters and similar-page lookup |
+| Zhipu web | `smart_search_zhipu_search`, `smart_search_zhipu_mcp_search`, `smart_search_zhipu_mcp_reader` | Zhipu search variants and page reading |
+| Zhipu repository docs | `smart_search_zhipu_mcp_search_doc`, `smart_search_zhipu_mcp_repo_structure`, `smart_search_zhipu_mcp_read_file` | Repository documentation search, layout discovery, and file reading |
+| AnySearch | `smart_search_anysearch_domains`, `smart_search_anysearch_search`, `smart_search_anysearch_extract`, `smart_search_anysearch_batch` | Experimental vertical-domain discovery, search, extraction, and batch queries |
+| SciVerse | `smart_search_sciverse_catalog`, `smart_search_sciverse_search`, `smart_search_sciverse_semantic`, `smart_search_sciverse_read`, `smart_search_sciverse_relations` | Experimental academic source catalog, structured and semantic paper discovery, record reading, and relations |
+| Context7 | `smart_search_context7_library`, `smart_search_context7_docs` | Resolve a library name and search its documentation |
 | Diagnostics | `smart_search_doctor` | Configuration and provider health check |
 
-The `budget` parameter for `smart_search_deep` and `smart_search_research`
-accepts: `quick`, `standard`, or `deep`. If omitted, the CLI default is used.
+For example, `context7_library` resolves a software library name without
+requiring a separate CLI shell, and the resolved identifier can be passed
+directly to `context7_docs`. `deep` accepts `quick`, `standard`, or `deep` for
+`budget`. Multi-value options and batch queries keep their values as separate
+arguments; they are never concatenated into a shell command.
 
-The bundle does not expose Smart Search configuration, setup, credential,
-provider-selection, shell, or arbitrary-command tools.
-Smart Search continues to own its own configuration and provider credentials.
-DSH credentials are never mapped into Smart Search arguments or configuration.
+## Management page
+
+The DSH desktop UI adds a Chinese **Smart Search** settings section. It shows
+the bundled engine's current configuration and diagnostics, previews changes,
+saves them with DSH's own review and confirmation, and can reset provider
+health. Provider credentials are entered in their own secret fields; the
+management API returns only their presence indicators, configuration file
+locations are not exposed, and apply responses contain no configuration data.
+The page serves its requests from the same DSH origin. Leaving the page or
+editing a draft cancels an in-flight test, and saving disables the form until
+the save settles so edits made during a save are not discarded.
+
+The model still receives only the search, read, routing, planning, and
+diagnostic tools in the catalog. There is no separate chat search box, shell
+tool, credential-reading tool, or arbitrary command tool. DSH decides during
+the conversation when to call a search tool, and answers return through the
+normal model reply. Configuration remains in the bundled Smart Search engine;
+DSH model credentials are never mapped into Smart Search arguments or its
+configuration.
 
 ## Bounds and Errors
 
 The bundle defaults are defined in `cordis.patch.yml`:
 
 ```yaml
-executable: smart-search
 executableArgs: []
 timeoutMs: 181000
 maxOutputBytes: 262144
 ```
+
+When `executable` is omitted, the bundle launches its own
+`runtime/smart-search/smart-search.exe` by absolute path; no PATH entry or
+separate Smart Search installation is needed. An explicit `executable` remains
+an optional override. The runtime contains a frozen copy of this fork's Python
+CLI and its package assets.
 
 `executableArgs` is a profile-owned fixed vector for deployment adapters; it is
 not tool input. The 181000 ms default preserves Smart Search's 180-second
@@ -99,7 +115,14 @@ search budget and reserves one second for JSON serialization. `timeoutMs` must
 be from 1000 through 600000, and
 `maxOutputBytes` must be from 4096 through 1048576. The process is started with
 an argument vector, never a model-provided shell command. On Windows, npm
-PowerShell 7 (`pwsh.exe`) shims are preferred. CMD/BAT-only launchers are rejected. Configure an executable or a PowerShell 7 shim.
+PowerShell 7 (`pwsh.exe`) shims are preferred when an external executable
+override is configured. CMD/BAT-only launchers are rejected.
+
+The Smart Search engine stores its configuration and activity under
+`~/.dsh/smart-search` unless the profile sets `configDir` or the process
+provides `DSH_SMART_SEARCH_HOME`. An explicit `configDir` takes precedence over
+the environment default. The tool bridge and management page pass the same
+resolved directory to the bundled engine.
 
 Successful tool results are:
 
@@ -121,9 +144,9 @@ where available, but never forwards raw process stderr into the tool result.
 ## Update, Remove, and Rollback
 
 ```sh
-dsh plugin --profile web update @konbakuyomu/smart-search-dsh
-dsh plugin --profile web remove @konbakuyomu/smart-search-dsh
-dsh --profile web --dump-config
+dsh plugin --profile desktop update @muqing-kg/smart-search-dsh
+dsh plugin --profile desktop remove @muqing-kg/smart-search-dsh
+dsh --profile desktop --dump-config
 ```
 
 To roll back, remove the current bundle and add an exact earlier package or
@@ -132,12 +155,33 @@ manifest, profile patch, bundle order, pnpm workspace, or credentials.
 
 ## Verification
 
-The local package checks need no Smart Search or provider credential:
+Build the bundled Windows x64 runtime from this fork in the repository root,
+using Python with this checkout installed in editable mode and the pinned
+PyInstaller version:
+
+```powershell
+uv sync --frozen --extra build
+npm --prefix packages/smart-search-dsh run build:runtime
+```
+
+The build script calls `desktop/scripts/build_backend.py`, which checks the
+installed package version against `pyproject.toml`, runs PyInstaller with the
+desktop entry point, and performs a backend protocol smoke test before copying
+the complete output into `runtime/smart-search`.
+
+The local package checks need no Smart Search provider credential:
 
 ```sh
-npm test
-npm run check:package
+npm --prefix packages/smart-search-dsh test
+npm --prefix packages/smart-search-dsh run verify:runtime
+npm --prefix packages/smart-search-dsh run check:package
 ```
+
+`verify:runtime` invokes the bundled executable with an empty PATH and checks
+an offline routing response. `check:package` requires the executable and
+runtime metadata to be present in the npm archive. The plugin requires Node
+`^24.22.3 || >=26.13.1`, matching its DSH host; the general repository CLI
+retains its broader Node support.
 
 The isolated lifecycle tool deliberately requires a new work directory and
 never removes it. It scrubs secret-like and package-manager configuration
@@ -158,7 +202,7 @@ New-Item -ItemType Directory -Path $runtime -ErrorAction Stop | Out-Null
 $env:PNPM_STORE_DIR = $runtimeStore
 $env:PNPM_CONFIG_STORE_DIR = $runtimeStore
 pnpm --dir $runtime init
-pnpm --dir $runtime add --ignore-scripts --lockfile=false @deepseek-ai/dsh@0.1.1-rc.2
+pnpm --dir $runtime add --ignore-scripts --lockfile=false @deepseek-ai/dsh@0.3.0-rc.4
 $entry = Join-Path $runtime 'node_modules/@deepseek-ai/dsh/lib/bin.js'
 $work = Join-Path $PWD 'node_modules/.smart-search-dsh-lifecycle-001'
 node .\scripts\isolated-profile-lifecycle.mjs --dsh-entry $entry --work-dir $work
@@ -174,10 +218,13 @@ MIT. See [LICENSE](./LICENSE).
 
 ## Scope and CLI contract regression
 
-This is a curated ten-tool bridge, not a complete CLI wrapper. Configuration,
-installation and experimental commands remain outside this bundle. Context7
-requires a resolved library ID; use the CLI `context7-library` command to
-resolve it before calling the docs tool.
+This is a model-tool bridge over the saved search/read actions in Smart
+Search's desktop command catalog, with a Chinese DSH management page for that
+engine. Package installation, shell commands, and provider signup remain
+outside this bundle. The file-export `output` switch is not exposed to tools;
+tool results are always structured JSON. Context7
+documentation search takes a resolved library identifier, which the
+`smart_search_context7_library` tool can resolve for the model.
 
 Run the optional real-parser regression with `SMART_SEARCH_TEST_PYTHON`
 pointing to a Python executable with the Smart Search dependencies installed:

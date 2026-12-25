@@ -21,7 +21,7 @@ _LABELS = {"search": "搜索", "route": "查看路由", "deep": "离线研究计
            "diagnose": "诊断 OpenAI 兼容接口"}
 _FIELD_LABELS = {"query": "问题或关键词", "queries": "问题列表（每行一项）", "url": "网页地址",
                  "diagnose_target": "排查对象", "repo": "代码仓库", "path": "文件路径", "library_id": "库标识", "name": "名称",
-                 "budget": "研究深度", "timeout": "超时（秒）", "model": "模型", "output": "输出文件（可选）",
+                 "budget": "研究深度", "timeout": "超时（秒）", "model": "模型",
                  "evidence_dir": "研究证据目录", "ref": "分支或版本", "count": "结果数量", "num_results": "结果数量",
                  "router_mode": "路由方式", "validation": "来源要求", "fallback": "回退策略", "providers": "服务商筛选",
                  "extra_sources": "结果数量", "stream": "启用流式请求", "no_stream": "禁用流式请求", "remote": "允许远程路由判断"}
@@ -76,7 +76,6 @@ _FIELD_HELP = {
     "deep/budget": "离线计划的建议深度，不执行检索或消耗请求额度。",
     "timeout": "这一条命令的总时间上限（秒），会覆盖全局设置。",
     "model": "本次改用哪个模型，留空用当前配置。",
-    "output": "把渲染后的结果另存到这个文件。",
     "evidence_dir": "研究过程中抓到的证据存放目录。",
     "ref": "分支名、标签或提交号，留空用默认分支。",
     "count": "返回多少条结果。",
@@ -101,8 +100,6 @@ _FIELD_HELP = {
     "sub_domain_params": "转发给 AnySearch 的 sub_domain_params，JSON 对象。",
     "param": "可重复的 key=value，会覆盖上面 JSON 里的同名键。",
     "mode": "已废弃的兼容别名，等价于 --retrieval hybrid。",
-    "live": "跑真实服务商的冒烟检查，会发网络请求。",
-    "mock": "跑离线冒烟检查，不碰真实服务商。",
 }
 
 
@@ -130,7 +127,9 @@ def command_catalog() -> list[dict]:
         identifier = "/".join(tokens)
         fields = []
         for arg in parser._actions:
-            if arg.dest in {"help", "format", "lang"} or arg.help == argparse.SUPPRESS:
+            if arg.dest in {"help", "format", "lang", "output"} or arg.help == argparse.SUPPRESS or (
+                isinstance(arg, argparse._StoreConstAction) and not isinstance(arg, (argparse._StoreTrueAction, argparse._StoreFalseAction))
+            ):
                 continue
             flags = [s for s in arg.option_strings if s.startswith("--")]
             if isinstance(arg, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
@@ -155,12 +154,61 @@ def command_catalog() -> list[dict]:
 
 
 def command_arguments(command: str, arguments: list[str]) -> list[str]:
-    if command not in {item["id"] for item in command_catalog()}:
+    catalog = {item["id"]: item for item in command_catalog()}
+    if command not in catalog:
         raise ValueError(tr("未知或不可从工具页调用的命令。"))
     if not isinstance(arguments, list) or any(not isinstance(arg, str) for arg in arguments):
         raise ValueError(tr("arguments 必须是字符串数组。"))
     if len(arguments) > 256 or sum(len(arg) for arg in arguments) > 256 * 1024:
         raise ValueError(tr("命令参数过长。"))
-    if any(arg in {"--format", "-h", "--help"} or arg.startswith("--format=") for arg in arguments):
-        raise ValueError(tr("桌面结果格式由 App 管理。"))
-    return [*command.split("/"), *arguments]
+    parser = build_parser()
+    for token in command.split("/"):
+        sub = next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
+        if sub is None or token not in sub.choices:
+            raise ValueError(tr("未知或不可从工具页调用的命令。"))
+        parser = sub.choices[token]
+    actions = {flag: arg for arg in parser._actions for flag in arg.option_strings if flag.startswith("--")}
+    allowed = {flag for field in catalog[command]["fields"] for flag in field["flags"]}
+    accepted, positionals = [], []
+    index = 0
+    positional_only = False
+    while index < len(arguments):
+        token = arguments[index]
+        if token == "--":
+            positional_only = True
+        elif not positional_only and token.startswith("-"):
+            flag, separator, attached = token.partition("=")
+            action = actions.get(flag)
+            if action is not None and flag not in allowed:
+                raise ValueError(tr("该命令不支持此选项。"))
+            if action is None:
+                positionals.append(token)
+                index += 1
+                continue
+            takes_value = action.nargs != 0 and not isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction))
+            if not takes_value:
+                if separator:
+                    raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
+                accepted.append(flag)
+            elif action.nargs in {"+", "*"} and not separator:
+                values = []
+                while index + 1 < len(arguments) and not arguments[index + 1].startswith("-"):
+                    index += 1
+                    values.append(arguments[index])
+                if action.nargs == "+" and not values:
+                    raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
+                accepted.append(flag)
+                accepted.extend(values)
+            else:
+                if separator:
+                    value = attached
+                else:
+                    index += 1
+                    if index >= len(arguments):
+                        raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
+                    value = arguments[index]
+                accepted.append(f"{flag}={value}")
+        else:
+            positionals.append(token)
+        index += 1
+    return [*command.split("/"), *accepted, *(["--", *positionals] if positionals else [])]

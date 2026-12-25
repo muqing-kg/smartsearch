@@ -1,6 +1,5 @@
 import json
 import sys
-import asyncio
 from pathlib import Path
 
 import pytest
@@ -947,6 +946,38 @@ def test_setup_rejects_invalid_openai_compatible_api_mode_before_saving(monkeypa
     assert saved == {}
 
 
+def test_setup_rejects_openai_compatible_reasoning_without_responses_before_saving(monkeypatch, capsys):
+    saved = {}
+
+    def fake_config_set(key, value):
+        saved[key] = value
+        return {"ok": True, "key": key, "value": value, "config_file": "C:/tmp/config.json"}
+
+    monkeypatch.setattr(cli.service.config, "_get_config_value", lambda key, default=None: default)
+    monkeypatch.setattr(cli.service, "config_set", fake_config_set)
+    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
+
+    code = cli.main(
+        [
+            "setup",
+            "--non-interactive",
+            "--skip-skills",
+            "--openai-compatible-api-key",
+            "sk-test",
+            "--openai-compatible-api-mode",
+            "chat-completions",
+            "--openai-compatible-reasoning-effort",
+            "high",
+        ]
+    )
+    data = json.loads(capsys.readouterr().out)
+
+    assert code == cli.EXIT_PARAMETER_ERROR
+    assert data["error_type"] == "parameter_error"
+    assert "OPENAI_COMPATIBLE_API_MODE=responses" in data["error"]
+    assert data["saved"] == {} and saved == {}
+
+
 @pytest.mark.parametrize("mode_args", [[], ["--openai-compatible-api-mode", "chat-completions"]])
 def test_setup_rejects_openai_compatible_tools_without_responses_before_saving(monkeypatch, capsys, mode_args):
     saved = {}
@@ -1120,9 +1151,11 @@ def test_gbk_stdout_keeps_json_parseable_with_chinese_and_unencodable_unicode(mo
 
 
 @pytest.mark.parametrize("effort", ["", "HIGH"])
-def test_doctor_displays_xai_reasoning_effort(monkeypatch, capsys, effort):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", effort)
+def test_doctor_displays_openai_compatible_reasoning_effort(monkeypatch, capsys, effort):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://api.x.ai/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_REASONING_EFFORT", effort)
 
     async def connected(provider_config):
         return {"status": "ok"}
@@ -1132,30 +1165,35 @@ def test_doctor_displays_xai_reasoning_effort(monkeypatch, capsys, effort):
     code = cli.main(["doctor", "--format", "json"])
 
     assert code == cli.EXIT_OK
-    assert json.loads(capsys.readouterr().out)["XAI_REASONING_EFFORT"] == effort.lower()
+    assert json.loads(capsys.readouterr().out)["OPENAI_COMPATIBLE_REASONING_EFFORT"] == effort.lower()
 
 
-def test_xai_stream_is_saved_and_displayed_by_doctor(monkeypatch, capsys):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+def test_openai_compatible_stream_is_saved_and_displayed_by_doctor(monkeypatch, capsys):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://api.x.ai/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "xai-test")
 
     async def connected(provider_config):
         return {"status": "ok"}
 
     monkeypatch.setattr(cli.service, "_safe_test_main_provider_connection", connected)
 
-    assert cli.main(["config", "set", "XAI_STREAM", "true", "--format", "json"]) == cli.EXIT_OK
+    assert cli.main(["config", "set", "OPENAI_COMPATIBLE_STREAM", "true", "--format", "json"]) == cli.EXIT_OK
     capsys.readouterr()
     code = cli.main(["doctor", "--format", "json"])
 
     assert code == cli.EXIT_OK
-    assert json.loads(capsys.readouterr().out)["XAI_STREAM"] is True
+    assert json.loads(capsys.readouterr().out)["OPENAI_COMPATIBLE_STREAM"] is True
 
 
 @pytest.mark.parametrize(("flag", "expected"), [("--stream", True), ("--no-stream", False)])
-def test_research_cli_stream_flags_override_xai_stream(monkeypatch, tmp_path, capsys, xai_requests, flag, expected):
+def test_research_cli_stream_flags_override_openai_compatible_stream(monkeypatch, tmp_path, capsys, xai_requests, flag, expected):
     monkeypatch.setenv("SMART_SEARCH_INTENT_ROUTER", "local")
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", "false" if expected else "true")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "grok-4-fast")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_MODE", "responses")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_TOOLS", "web_search,x_search")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_STREAM", "false" if expected else "true")
 
     cli.main(["research", "Find this source", "--budget", "quick", "--evidence-dir", str(tmp_path), flag, "--format", "json"])
 
@@ -1411,8 +1449,9 @@ def test_model_markdown_and_content_are_human_readable(monkeypatch, capsys):
     def fake_current_model():
         return {
             "ok": True,
-            "xai_model": "grok-4-fast",
             "openai_compatible_model": "relay-model",
+            "openai_compatible_api_mode": "responses",
+            "openai_compatible_reasoning_effort": "high",
             "config_file": "C:/tmp/config.json",
         }
 
@@ -1425,8 +1464,9 @@ def test_model_markdown_and_content_are_human_readable(monkeypatch, capsys):
     assert cli.main(["model", "current", "--format", "markdown"]) == cli.EXIT_OK
     markdown_out = capsys.readouterr().out
     assert "# Smart Search Model" in markdown_out
-    assert "grok-4-fast" in markdown_out
     assert "relay-model" in markdown_out
+    assert "responses" in markdown_out
+    assert "high" in markdown_out
 
     assert cli.main(["model", "set", "grok", "--format", "content"]) == cli.EXIT_PARAMETER_ERROR
     content_out = capsys.readouterr().out
@@ -1750,11 +1790,11 @@ def test_setup_non_interactive_saves_values(monkeypatch, capsys):
         "--xai-api-key",
         "xai-test-secret",
         "--xai-model",
-        "xai-model",
+        "legacy-xai-model",
         "--xai-tools-explicit",
-        "web_search",
+        "x_search",
         "--xai-stream",
-        "true",
+        "false",
         "--yuanbao-secret-id",
         "AKIDtest",
         "--yuanbao-secret-key",
@@ -1847,10 +1887,7 @@ def test_setup_non_interactive_saves_values(monkeypatch, capsys):
 
     out = capsys.readouterr().out
     assert code == cli.EXIT_OK
-    assert saved["XAI_API_KEY"] == "xai-test-secret"
-    assert saved["XAI_MODEL"] == "xai-model"
-    assert saved["XAI_TOOLS"] == "web_search"
-    assert saved["XAI_STREAM"] == "true"
+    assert not any(key.startswith("XAI_") for key in saved)
     assert (saved["YUANBAO_SECRET_ID"], saved["YUANBAO_SECRET_KEY"]) == ("AKIDtest", "yuanbao-test-secret")
     assert saved["OPENAI_COMPATIBLE_API_URL"] == "https://relay.example.com/v1"
     assert saved["OPENAI_COMPATIBLE_API_KEY"] == "relay-test-secret"
@@ -1902,6 +1939,93 @@ def test_setup_non_interactive_saves_values(monkeypatch, capsys):
     assert "sciverse-test-secret" not in out
     assert "embed-test-secret" not in out
     assert "classifier-test-secret" not in out
+
+
+@pytest.mark.parametrize(
+    ("canonical_args", "expected_mode"),
+    [
+        ([], "responses"),
+        (["--openai-compatible-api-mode", "chat-completions"], "chat-completions"),
+    ],
+    ids=["legacy-defaults-to-responses", "canonical-mode-wins"],
+)
+def test_setup_non_interactive_maps_legacy_xai_options_without_official_defaults(
+    monkeypatch, capsys, canonical_args, expected_mode
+):
+    saved = {}
+
+    def fake_config_set(key, value):
+        saved[key] = value
+        return {"ok": True, "key": key, "value": "***", "config_file": "C:/tmp/config.json"}
+
+    monkeypatch.setattr(cli.service, "config_set", fake_config_set)
+    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
+
+    code = cli.main([
+        "setup",
+        "--non-interactive",
+        "--xai-api-url",
+        "https://legacy.example.com/v1",
+        "--xai-api-key",
+        "legacy-test-secret",
+        "--xai-model",
+        "legacy-model",
+        "--xai-stream",
+        "true",
+        *canonical_args,
+    ])
+
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_OK
+    assert saved["OPENAI_COMPATIBLE_API_URL"] == "https://legacy.example.com/v1"
+    assert saved["OPENAI_COMPATIBLE_API_KEY"] == "legacy-test-secret"
+    assert saved["OPENAI_COMPATIBLE_MODEL"] == "legacy-model"
+    assert saved["OPENAI_COMPATIBLE_STREAM"] == "true"
+    assert saved["OPENAI_COMPATIBLE_API_MODE"] == expected_mode
+    assert not any(key.startswith("XAI_") for key in saved)
+    assert set(saved) == {
+        "OPENAI_COMPATIBLE_API_URL",
+        "OPENAI_COMPATIBLE_API_KEY",
+        "OPENAI_COMPATIBLE_MODEL",
+        "OPENAI_COMPATIBLE_API_MODE",
+        "OPENAI_COMPATIBLE_STREAM",
+    }
+    assert "legacy-test-secret" not in out
+
+
+def test_setup_non_interactive_legacy_xai_tools_maps_to_responses_mode(monkeypatch, capsys):
+    saved = {}
+
+    def fake_config_set(key, value):
+        saved[key] = value
+        return {"ok": True, "key": key, "value": "***", "config_file": "C:/tmp/config.json"}
+
+    monkeypatch.setattr(cli.service, "config_set", fake_config_set)
+    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
+
+    code = cli.main(["setup", "--non-interactive", "--xai-tools-explicit", "web_search"])
+
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_OK
+    assert saved == {
+        "OPENAI_COMPATIBLE_API_MODE": "responses",
+        "OPENAI_COMPATIBLE_TOOLS": "web_search",
+    }
+
+    saved.clear()
+    code = cli.main([
+        "setup",
+        "--non-interactive",
+        "--openai-compatible-api-mode",
+        "chat-completions",
+        "--xai-tools-explicit",
+        "web_search",
+    ])
+
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_PARAMETER_ERROR
+    assert saved == {}
+    assert "OPENAI_COMPATIBLE_API_MODE=responses" in out
 
 
 def test_setup_non_interactive_autofills_qwen3_8b_embedding_preset(monkeypatch, tmp_path, capsys):
@@ -2474,7 +2598,7 @@ def test_zhipu_prompt_allows_custom_search_engine(monkeypatch):
 
 def test_setup_guided_zh_groups_minimum_capabilities(monkeypatch, capsys):
     saved = {}
-    answers = iter(["xai", "", "context7", "tavily", "", "n", "n", "n"])
+    answers = iter(["openai-compatible", "https://api.example.com/v1", "", "", "", "context7", "tavily", "", "skip", "n", "n"])
     secrets = iter(["xai-test-secret", "context7-test-secret", "tavily-test-secret"])
 
     def fake_config_set(key, value):
@@ -2493,7 +2617,8 @@ def test_setup_guided_zh_groups_minimum_capabilities(monkeypatch, capsys):
 
     assert code == cli.EXIT_OK
     assert saved == {
-        "XAI_API_KEY": "xai-test-secret",
+        "OPENAI_COMPATIBLE_API_URL": "https://api.example.com/v1",
+        "OPENAI_COMPATIBLE_API_KEY": "xai-test-secret",
         "CONTEXT7_API_KEY": "context7-test-secret",
         "TAVILY_API_URL": "https://api.tavily.com",
         "TAVILY_API_KEY": "tavily-test-secret",
@@ -2693,10 +2818,10 @@ def test_setup_guided_main_search_can_save_openai_compatible_peer(monkeypatch, c
     assert "relay-test-secret" not in captured.err
 
 
-def test_setup_guided_main_search_can_save_both_peer_providers(monkeypatch, capsys):
+def test_setup_guided_main_search_saves_single_openai_compatible_provider(monkeypatch, capsys):
     saved = {}
-    answers = iter(["both", "", "https://relay.example.com/v1", "", "", "", "skip", "skip", "n", "n", "n"])
-    secrets = iter(["xai-test-secret", "relay-test-secret"])
+    answers = iter(["openai-compatible", "https://relay.example.com/v1", "relay-model", "", "", "skip", "skip", "skip", "n", "n"])
+    secrets = iter(["relay-test-secret"])
 
     def fake_config_set(key, value):
         saved[key] = value
@@ -2713,12 +2838,12 @@ def test_setup_guided_main_search_can_save_both_peer_providers(monkeypatch, caps
 
     assert code == cli.EXIT_OK
     assert saved == {
-        "XAI_API_KEY": "xai-test-secret",
         "OPENAI_COMPATIBLE_API_URL": "https://relay.example.com/v1",
         "OPENAI_COMPATIBLE_API_KEY": "relay-test-secret",
+        "OPENAI_COMPATIBLE_MODEL": "relay-model",
     }
-    assert data["capability_status"]["main_search"]["configured"] == ["xai-responses", "openai-compatible"]
-    assert data["capability_status"]["main_search"]["fallback_chain"] == ["xai-responses", "openai-compatible"]
+    assert data["capability_status"]["main_search"]["configured"] == ["openai-compatible"]
+    assert data["capability_status"]["main_search"]["fallback_chain"] == ["openai-compatible"]
 
 
 def test_setup_guided_configures_jev_without_retired_prompts(monkeypatch, capsys):
@@ -3306,8 +3431,8 @@ def test_setup_interactive_does_not_print_current_secret(monkeypatch, capsys):
         lambda show_secrets=False: {
             "ok": True,
             "values": {
-                "XAI_API_KEY": "xai-test-secret",
-                "XAI_MODEL": "test-model",
+                "OPENAI_COMPATIBLE_API_KEY": "relay-test-secret",
+                "OPENAI_COMPATIBLE_MODEL": "test-model",
                 "EXA_API_KEY": "exa-test-secret",
             },
         },
@@ -3321,11 +3446,11 @@ def test_setup_interactive_does_not_print_current_secret(monkeypatch, capsys):
     prompt_text = "\n".join(prompts)
 
     assert code == cli.EXIT_OK
-    assert "xai-test-secret" not in captured.out
-    assert "xai-test-secret" not in captured.err
-    assert "xai-test-secret" not in prompt_text
+    assert "relay-test-secret" not in captured.out
+    assert "relay-test-secret" not in captured.err
+    assert "relay-test-secret" not in prompt_text
     assert "exa-test-secret" not in prompt_text
-    assert "xAI API key optional [configured, press Enter to keep]" in prompt_text
+    assert "OpenAI-compatible API key optional [configured, press Enter to keep]" in prompt_text
 
 
 def test_setup_advanced_mode_keeps_low_level_prompts(monkeypatch, capsys):
@@ -3348,7 +3473,7 @@ def test_setup_advanced_mode_keeps_low_level_prompts(monkeypatch, capsys):
     monkeypatch.setattr(
         cli.service,
         "config_list",
-        lambda show_secrets=False: {"ok": True, "values": {"XAI_API_URL": "https://api.x.ai/v1"}},
+        lambda show_secrets=False: {"ok": True, "values": {"OPENAI_COMPATIBLE_API_URL": "https://relay.example.com/v1"}},
     )
     monkeypatch.setattr(cli.service, "config_set", fake_config_set)
     monkeypatch.setattr("builtins.input", fake_input)
@@ -3359,8 +3484,11 @@ def test_setup_advanced_mode_keeps_low_level_prompts(monkeypatch, capsys):
     assert code == cli.EXIT_OK
     captured = capsys.readouterr()
     assert "Legacy primary API URL optional" not in captured.err
-    assert "xAI Responses API URL optional" in captured.err
+    assert "xAI Responses API URL optional" not in captured.err
     assert "OpenAI-compatible API URL optional" in captured.err
+    assert "OpenAI-compatible API mode" in captured.err
+    assert "Responses reasoning effort" in captured.err
+    assert "OpenAI-compatible stream mode" in captured.err
     assert "Zhipu Web Search API URL optional" in captured.err
     assert "Zhipu search service" in captured.err
     assert "Advanced mode" in captured.err

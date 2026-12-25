@@ -97,6 +97,21 @@ def find_package_metadata(bundle_directory: Path) -> Path:
     return candidates[0]
 
 
+def remove_installation_metadata(metadata_directory: Path) -> None:
+    # PyInstaller copies the build environment's install records verbatim.
+    # They describe an editable checkout, not the frozen distribution.
+    for name in ("direct_url.json", "RECORD", "uv_build.json", "uv_cache.json"):
+        path = metadata_directory / name
+        if path.is_file():
+            path.unlink()
+    remaining = [
+        name for name in ("direct_url.json", "RECORD", "uv_build.json", "uv_cache.json")
+        if (metadata_directory / name).exists()
+    ]
+    if remaining:
+        raise RuntimeError(f"unable to remove installation-only metadata: {', '.join(remaining)}")
+
+
 def verify_asset_inventory(source_assets: Path, packaged_assets: Path) -> int:
     # Finder metadata is not an application asset and PyInstaller excludes it.
     source_files = [
@@ -221,7 +236,9 @@ def main() -> int:
         PACKAGE_NAME,
         "--paths",
         str(REPOSITORY_ROOT / "src"),
-        "--collect-all",
+        "--collect-submodules",
+        MODULE_NAME,
+        "--collect-data",
         MODULE_NAME,
         "--copy-metadata",
         PACKAGE_NAME,
@@ -249,6 +266,7 @@ def main() -> int:
     (bundle_directory / "package.json").write_bytes((REPOSITORY_ROOT / "package.json").read_bytes())
     packaged_assets = find_packaged_assets(bundle_directory)
     metadata_directory = find_package_metadata(bundle_directory)
+    remove_installation_metadata(metadata_directory)
     asset_file_count = verify_asset_inventory(source_assets, packaged_assets)
     if args.smoke:
         smoke_backend(executable, run_directory, project_version)

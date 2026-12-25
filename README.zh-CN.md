@@ -166,7 +166,7 @@ flowchart LR
 
 | 能力 | 可选服务商 | 做什么 |
 | --- | --- | --- |
-| 主搜索 | xAI、OpenAI 兼容接口 | 由模型联网搜索并回答，附引用 |
+| 主搜索 | OpenAI 兼容接口 | 唯一模型主搜索渠道，统一接入 OpenAI 官方、中转和第三方；由模型联网搜索并回答，附引用 |
 | 文档检索 | Context7、Exa | 查软件库、API 文档和官方页面 |
 | 网页搜索 | 智谱、智谱 Coding Plan、Tavily、TinyFish、DeepSeek、Firecrawl、元宝搜索、SpecStream（实验性） | 发现网页和摘录 |
 | 网页抓取 | Jina、Firecrawl、智谱网页阅读、Tavily、TinyFish、DeepSeek、SpecStream（实验性） | 把已知网址读成正文 |

@@ -20,7 +20,7 @@ The shared total timeout defaults to 300 seconds (`SMART_SEARCH_TIMEOUT_SECONDS`
 
 | Capability | Main commands | Providers | Role |
 | --- | --- | --- | --- |
-| `main_search` | `search` | xAI Responses, OpenAI-compatible Chat Completions or Responses | Broad answer generation and synthesis |
+| `main_search` | `search` | OpenAI-compatible (Chat Completions or Responses) | Broad answer generation and synthesis |
 | `docs_search` | `context7-library`, `context7-docs`, `exa-search` | Context7, Exa | Official docs, SDKs, APIs, framework/library evidence |
 | `web_search` | `zhipu-search`, `zhipu-mcp-search`, selected by `search` | Zhipu Web Search API, Zhipu Coding Plan MCP, Tavily, Firecrawl, TinyFish, DeepSeek, Yuanbao Search, SpecStream (experimental) | Chinese, domestic, current, domain-filtered, or supplementary web discovery |
 | `web_fetch` | `fetch`, `zhipu-mcp-reader` | Tavily, Jina Reader, Zhipu Coding Plan MCP Reader, Firecrawl, TinyFish, DeepSeek, SpecStream (experimental) | Exact URL content extraction for evidence |

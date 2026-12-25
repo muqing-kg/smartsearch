@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smart-search"
 version = "0.1.34"
-description = "CLI-first multi-source web research with xAI/OpenAI-compatible search, Exa, Context7, Zhipu, Tavily, Firecrawl, and Deep Research planning."
+description = "CLI-first multi-source web research with an OpenAI-compatible main search provider, Exa, Context7, Zhipu, Tavily, Firecrawl, and Deep Research planning."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -22,6 +22,10 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
 ]
+build = [
+    "packaging==26.4",
+    "pyinstaller==6.22.3",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -37,3 +41,6 @@ smart_search = [
 
 [project.scripts]
 smart-search = "smart_search.cli:main"
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"

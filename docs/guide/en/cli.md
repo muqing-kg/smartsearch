@@ -211,7 +211,7 @@ The CLI equivalents remain: `smart-search setup`, `smart-search config set KEY V
 | `diagnose` | `diag` | Focused OpenAI-compatible troubleshooting report |
 | `setup` | `init` | Interactive or scripted setup |
 | `config` | `cfg` | Local config read/write |
-| `model` | `mdl` | Show explicit provider model settings; use `config set XAI_MODEL` or `OPENAI_COMPATIBLE_MODEL` to change them |
+| `model` | `mdl` | Show explicit provider model settings; use `config set OPENAI_COMPATIBLE_MODEL` to change the main-search model |
 | `providers` | `prov` | Inspect (`status`) or clear (`reset`) the persisted failure cooldown for optional providers |
 | `smoke` | `sm` | Provider routing smoke tests |
 | `regression` | `reg` | Offline regression checks |

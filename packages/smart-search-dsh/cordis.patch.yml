@@ -1,8 +1,7 @@
 - insert:
     - id: smart-search-dsh
-      name: '@konbakuyomu/smart-search-dsh'
+      name: '@muqing-kg/smart-search-dsh'
       config:
-        executable: smart-search
         executableArgs: []
         timeoutMs: 181000
         maxOutputBytes: 262144

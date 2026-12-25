@@ -5,6 +5,11 @@ import path from 'node:path'
 const SUPPORTED_COMMANDS = new Set([
   'search', 'fetch', 'route', 'deep', 'research',
   'map', 'exa-search', 'zhipu-search', 'context7-docs', 'doctor',
+  'exa-similar', 'zhipu-mcp-search', 'zhipu-mcp-reader', 'zhipu-mcp-search-doc',
+  'zhipu-mcp-repo-structure', 'zhipu-mcp-read-file', 'anysearch-domains',
+  'anysearch-search', 'anysearch-extract', 'anysearch-batch', 'sciverse-catalog',
+  'sciverse-search', 'sciverse-semantic', 'sciverse-read', 'sciverse-relations',
+  'context7-library',
 ])
 
 function errorResult(command, code, message, details = undefined) {
@@ -100,25 +105,69 @@ function createSpawnRequest(executable, args) {
   return { file: resolvedExecutable, args, windowsVerbatimArguments: false }
 }
 
-function terminateChild(child) {
-  if (child.exitCode !== null || child.killed || child.pid === undefined) {
-    return
+const TERMINATION_GRACE_MS = 500
+const TERMINATION_HARD_LIMIT_MS = 2_500
+const terminations = new WeakMap()
+
+export function terminateChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null || child.pid === undefined) {
+    return () => {}
+  }
+  const existing = terminations.get(child)
+  if (existing) return existing
+  let active = true
+  const forceKill = () => {
+    if (!active || child.exitCode !== null || child.signalCode !== null) return
+    try {
+      child.kill()
+    } catch {
+      // The process may exit between the state check and kill().
+    }
   }
 
   if (process.platform === 'win32') {
+    const fallbackTimer = setTimeout(forceKill, TERMINATION_GRACE_MS)
     try {
       const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
         windowsHide: true,
         stdio: 'ignore',
       })
+      killer.once('error', forceKill)
+      killer.once('exit', (code) => {
+        if (code !== 0) forceKill()
+      })
       killer.unref()
     } catch {
-      child.kill()
+      forceKill()
     }
-    return
+    const stop = () => {
+      active = false
+      clearTimeout(fallbackTimer)
+    }
+    terminations.set(child, stop)
+    return stop
   }
 
-  child.kill('SIGTERM')
+  const signalGroup = (signal) => {
+    if (!active) return
+    try {
+      process.kill(-child.pid, signal)
+    } catch {
+      try {
+        child.kill(signal)
+      } catch {
+        // The process group may already be gone.
+      }
+    }
+  }
+  signalGroup('SIGTERM')
+  const escalation = setTimeout(() => signalGroup('SIGKILL'), TERMINATION_GRACE_MS)
+  const stop = () => {
+    active = false
+    clearTimeout(escalation)
+  }
+  terminations.set(child, stop)
+  return stop
 }
 
 function parseJsonResult(command, stdout) {
@@ -133,25 +182,25 @@ function parseJsonResult(command, stdout) {
   }
 }
 
-export async function runSmartSearchCli({ command, input, config, signal, extraArgs = [] }) {
+export async function runSmartSearchCli({ command, input = '', positionals = undefined, config, signal, extraArgs = [] }) {
   if (!SUPPORTED_COMMANDS.has(command)) {
     throw new TypeError(`smart-search-dsh: unsupported Smart Search command ${command}`)
   }
 
   const cliArgs = [...config.executableArgs, command]
-  // Commands that accept a positional input argument
-  const hasPositionalInput = input !== ''
-  if (hasPositionalInput) {
-    cliArgs.push(input)
+  const positionalArgs = Array.isArray(positionals)
+    ? positionals
+    : input === '' || input === undefined ? [] : [input]
+  if (positionalArgs.some((value) => typeof value !== 'string' || value.startsWith('-'))) {
+    return errorResult(command, 'SMART_SEARCH_INVALID_INPUT', 'Smart Search positional values must not start with a hyphen.')
   }
-  // Add search-specific timeout budget
-  if (command === 'search') {
+  if (positionalArgs.length) {
+    cliArgs.push(...positionalArgs)
+  }
+  if (command === 'search' && !extraArgs.includes('--timeout')) {
     cliArgs.push('--timeout', formatSearchTimeout(config.timeoutMs))
   }
-  // Add any extra arguments from the tool definition (e.g. --budget)
-  for (const arg of extraArgs) {
-    cliArgs.push(arg)
-  }
+  cliArgs.push(...extraArgs)
   cliArgs.push('--format', 'json')
 
   const request = createSpawnRequest(config.executable, cliArgs)
@@ -167,9 +216,11 @@ export async function runSmartSearchCli({ command, input, config, signal, extraA
     try {
       child = spawn(request.file, request.args, {
         shell: false,
+        detached: process.platform !== 'win32',
         windowsHide: true,
         windowsVerbatimArguments: request.windowsVerbatimArguments,
         stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, SMART_SEARCH_CONFIG_DIR: config.configDir },
       })
     } catch (error) {
       resolve(errorResult(command, 'SMART_SEARCH_EXECUTABLE_NOT_FOUND', 'Unable to start the Smart Search executable.', {
@@ -181,15 +232,40 @@ export async function runSmartSearchCli({ command, input, config, signal, extraA
     let settled = false
     let termination = null
     let outputExceeded = false
+    let stopTermination = () => {}
+    let hardDeadline
     let stdoutBytes = 0
     let stderrBytes = 0
     const stdoutChunks = []
 
     const cleanup = () => {
       clearTimeout(timeout)
+      clearTimeout(hardDeadline)
+      stopTermination()
       if (signal) {
         signal.removeEventListener('abort', abortFromCaller)
       }
+    }
+
+    const terminationResult = () => {
+      if (termination === 'timeout') {
+        return errorResult(command, 'SMART_SEARCH_TIMEOUT', `Smart Search exceeded the ${config.timeoutMs} ms tool budget.`, {
+          timeoutMs: config.timeoutMs,
+          stdoutBytes,
+          stderrBytes,
+        })
+      }
+      if (termination === 'cancelled') {
+        return errorResult(command, 'SMART_SEARCH_CANCELLED', 'The Smart Search tool call was cancelled.', {
+          stdoutBytes,
+          stderrBytes,
+        })
+      }
+      return errorResult(command, 'SMART_SEARCH_OUTPUT_TOO_LARGE', `Smart Search exceeded the ${config.maxOutputBytes} byte output limit.`, {
+        maxOutputBytes: config.maxOutputBytes,
+        stdoutBytes,
+        stderrBytes,
+      })
     }
 
     const finish = (result) => {
@@ -201,18 +277,26 @@ export async function runSmartSearchCli({ command, input, config, signal, extraA
       resolve(result)
     }
 
-    const abortFromCaller = () => {
-      if (!termination) {
-        termination = 'cancelled'
+    const terminate = () => {
+      stopTermination()
+      stopTermination = terminateChild(child)
+      if (!hardDeadline) {
+        hardDeadline = setTimeout(() => finish(terminationResult()), TERMINATION_HARD_LIMIT_MS)
       }
-      terminateChild(child)
+    }
+
+    const abortFromCaller = () => {
+      markTermination('cancelled')
+    }
+
+    const markTermination = (reason) => {
+      if (termination) return
+      termination = reason
+      terminate()
     }
 
     const timeout = setTimeout(() => {
-      if (!termination) {
-        termination = 'timeout'
-      }
-      terminateChild(child)
+      markTermination('timeout')
     }, config.timeoutMs)
 
     if (signal) {
@@ -224,34 +308,24 @@ export async function runSmartSearchCli({ command, input, config, signal, extraA
     }
 
     child.stdout.on('data', (chunk) => {
+      if (settled) return
       const bytes = Buffer.byteLength(chunk)
       stdoutBytes += bytes
       if (stdoutBytes > config.maxOutputBytes) {
         outputExceeded = true
-        terminateChild(child)
+        markTermination('output-too-large')
         return
       }
       stdoutChunks.push(Buffer.from(chunk))
     })
 
     child.stderr.on('data', (chunk) => {
-      stderrBytes += Buffer.byteLength(chunk)
+      if (!settled) stderrBytes += Buffer.byteLength(chunk)
     })
 
     child.once('error', (error) => {
-      if (termination === 'timeout') {
-        finish(errorResult(command, 'SMART_SEARCH_TIMEOUT', `Smart Search exceeded the ${config.timeoutMs} ms tool budget.`, {
-          timeoutMs: config.timeoutMs,
-          stdoutBytes,
-          stderrBytes,
-        }))
-        return
-      }
-      if (termination === 'cancelled') {
-        finish(errorResult(command, 'SMART_SEARCH_CANCELLED', 'The Smart Search tool call was cancelled.', {
-          stdoutBytes,
-          stderrBytes,
-        }))
+      if (termination || outputExceeded) {
+        finish(terminationResult())
         return
       }
       finish(errorResult(command, 'SMART_SEARCH_EXECUTABLE_NOT_FOUND', 'Unable to start the Smart Search executable.', {
@@ -260,27 +334,8 @@ export async function runSmartSearchCli({ command, input, config, signal, extraA
     })
 
     child.once('close', (exitCode, exitSignal) => {
-      if (termination === 'timeout') {
-        finish(errorResult(command, 'SMART_SEARCH_TIMEOUT', `Smart Search exceeded the ${config.timeoutMs} ms tool budget.`, {
-          timeoutMs: config.timeoutMs,
-          stdoutBytes,
-          stderrBytes,
-        }))
-        return
-      }
-      if (termination === 'cancelled') {
-        finish(errorResult(command, 'SMART_SEARCH_CANCELLED', 'The Smart Search tool call was cancelled.', {
-          stdoutBytes,
-          stderrBytes,
-        }))
-        return
-      }
-      if (outputExceeded) {
-        finish(errorResult(command, 'SMART_SEARCH_OUTPUT_TOO_LARGE', `Smart Search exceeded the ${config.maxOutputBytes} byte output limit.`, {
-          maxOutputBytes: config.maxOutputBytes,
-          stdoutBytes,
-          stderrBytes,
-        }))
+      if (termination || outputExceeded) {
+        finish(terminationResult())
         return
       }
 

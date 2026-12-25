@@ -45,7 +45,7 @@ Use the local `smart-search` command as the default execution layer for web rese
 - `anysearch-*`: explicit experimental vertical search only. Inspect domains first and do not use AnySearch as default fallback. Parse JSON parameters before repeatable `--param key=value` overrides; `anysearch-extract --max-length` sends only the URL upstream and truncates successful text locally.
 - `sciverse-*`: explicit experimental academic search only. Use for catalog/search/semantic/read/relations; do not use Sciverse as `docs_search`, `standard`, or default `search` / `research` fallback.
 - `providers status` / `providers reset`: inspect or clear the persisted failure cooldown for optional providers; use it when a channel keeps reporting the same failure.
-- `model current`: inspect explicit provider models only. Change models with `smart-search config set XAI_MODEL ...` or `smart-search config set OPENAI_COMPATIBLE_MODEL ...`.
+- `model current`: inspect explicit provider models only. Change the main model with `smart-search config set OPENAI_COMPATIBLE_MODEL ...`.
 
 ## Key Boundaries
 
@@ -56,7 +56,7 @@ Use the local `smart-search` command as the default execution layer for web rese
 - Fallback stays within the same capability family; model answers and web search are mutual fallbacks in ordinary search. Do not use Context7 for broad news/web facts or page-extraction providers as documentation search replacements.
 - Inspect `answer_check` and `primary_sources_count` before trusting `content`.
 - For `research`, `ok: true` and exit code `0` only mean that sources were retrieved. Before presenting the result as a complete answer, read `completion.answer` (`complete`, `partial` or `failed`) and `completion.reason`, then `gap_check` and `synthesis`; Markdown shows a partial answer as `OK (answer partial: ...)`.
-- xAI Responses and OpenAI-compatible are peer `main_search` providers. Do not reuse one provider's URL/key to fabricate the other provider as fallback.
+- OpenAI-compatible is the single `main_search` model channel: OpenAI official, relays, and third-party compatible services all use it. Requests default to Chat Completions; Responses mode carries tools from `OPENAI_COMPATIBLE_TOOLS` (`web_search`, `web_search_preview`, or `x_search`) and optional reasoning effort. Actual availability depends on the model and upstream. If `x_search` is rejected with HTTP 400 while another web-search tool is configured, search retries without `x_search`.
 - For current-news, policy, finance, health, and other high-risk facts, do not answer from broad `search.content` alone. Fetch key pages and summarize only what fetched text supports.
 - Native `web_search` is disabled in this CLI-first workflow unless the user explicitly configures another approved route; do not silently fall back to another web-search route.
 

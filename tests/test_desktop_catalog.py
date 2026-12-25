@@ -24,7 +24,9 @@ from smart_search.desktop_catalog import (
     _FIELD_LABELS,
     _LABELS,
     command_catalog,
+    command_arguments,
 )
+from smart_search.cli import build_parser
 from smart_search.ui_metadata import STATUS_LABELS, status_label
 
 HAN = re.compile(r"[一-鿿]")
@@ -100,6 +102,53 @@ def test_label_table_still_matches_the_catalog():
     catalog_ids = {entry["id"] for entry in command_catalog()}
     stale = sorted(set(_LABELS) - catalog_ids)
     assert not stale, f"_LABELS names commands that no longer exist: {stale}"
+
+
+def test_tool_page_arguments_cannot_inject_render_or_output_options():
+    for arguments in (
+        ["react", "--output=.audit-injection/written.txt"],
+        ["react", "--output", ".audit-injection/written.txt"],
+        ["react", "--format", "markdown"],
+    ):
+        with pytest.raises(ValueError):
+            command_arguments("context7-library", arguments)
+
+
+def test_tool_page_arguments_preserve_hyphen_leading_positionals_as_values():
+    for query in ("-gravity", "--review"):
+        argv = command_arguments("context7-library", [query])
+        assert build_parser().parse_args(argv).name == query
+
+
+def test_tool_page_arguments_round_trip_multi_value_options():
+    argv = command_arguments("exa-search", [
+        "query x", "--include-domains", "openai.com", "anthropic.com",
+        "--exclude-domains", "spam.example", "--num-results", "3",
+    ])
+    assert argv[:6] == [
+        "exa-search", "--include-domains", "openai.com", "anthropic.com",
+        "--exclude-domains", "spam.example",
+    ]
+    parsed = build_parser().parse_args(argv)
+    assert parsed.query == "query x"
+    assert parsed.include_domains == ["openai.com", "anthropic.com"]
+    assert parsed.exclude_domains == ["spam.example"]
+    assert parsed.num_results == 3
+
+
+def test_tool_page_arguments_preserve_queries_and_accept_catalog_options():
+    argv = command_arguments("deep", ["find x-y guides", "--budget", "quick"])
+    assert argv == ["deep", "--budget=quick", "--", "find x-y guides"]
+    parsed = build_parser().parse_args(argv)
+    assert parsed.command == "deep"
+    assert parsed.query == "find x-y guides"
+    assert parsed.budget == "quick"
+
+
+def test_tool_page_catalog_exposes_boolean_switches_but_not_output_controls():
+    assert command_arguments("search", ["query", "--stream"]) == ["search", "--stream", "--", "query"]
+    context7 = next(entry for entry in command_catalog() if entry["id"] == "context7-library")
+    assert not {flag for field in context7["fields"] for flag in field["flags"]} & {"--output", "--format"}
 
 
 # ---- status vocabulary --------------------------------------------------

@@ -2,7 +2,6 @@
 import asyncio
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
@@ -95,20 +94,21 @@ def test_apply_inside_snapshot_returns_the_new_saved_value():
 
 def test_preview_matches_environment_and_disabled_provider(monkeypatch):
     monkeypatch.setenv("SMART_SEARCH_MINIMUM_PROFILE", "standard")
-    monkeypatch.setenv("XAI_API_KEY", "synthetic-primary")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "synthetic-primary")
     monkeypatch.setenv("EXA_API_KEY", "synthetic-docs")
     config.set_config_value("TAVILY_API_KEY", "synthetic-fetch")
     state = ui_api.state()
-    assert state["values"]["XAI_API_KEY"] and "synthetic-primary" not in json.dumps(state)
+    assert state["values"]["OPENAI_COMPATIBLE_API_KEY"] and "synthetic-primary" not in json.dumps(state)
     assert ui_api.preview({"values": {}})["minimum_profile_ok"]
     preview = ui_api.preview({"values": {"TAVILY_ENABLED": "false"}})
     assert preview["missing"] == [] and preview["capability_status"]["web_fetch"]["configured"] == []
-    disabled = ui_api.preview({"values": {"SMART_SEARCH_RESEARCH_DISABLED_PROVIDERS": "xai-responses,exa,tavily"}})
+    disabled = ui_api.preview({"values": {"SMART_SEARCH_RESEARCH_DISABLED_PROVIDERS": "openai-compatible,exa,tavily"}})
     assert disabled["missing"] == ["retrieval"] and not disabled["minimum_profile_ok"]
     config.set_config_value("TAVILY_ENABLED", "false")
     assert preview["capability_status"] == service.get_capability_status()
-    with use_language("en"), pytest.raises(ValueError, match="Invalid XAI_TOOLS"):
-        config.set_config_value("XAI_TOOLS", "web_search,bogus")
+    with use_language("en"), pytest.raises(ValueError, match="Invalid OPENAI_COMPATIBLE_TOOLS"):
+        config.set_config_value("OPENAI_COMPATIBLE_TOOLS", "web_search,bogus")
 
 
 @pytest.mark.asyncio

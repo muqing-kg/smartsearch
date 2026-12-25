@@ -8,7 +8,8 @@
 
 ```text
 用法：smart-search [-h] [--lang {auto,zh,en}] [-v]
-                {agent-guide,search,s,route,rt,route-calibrate,route-cal,rcal,fetch,f,map,m,exa-search,exa,x,exa-similar,xs,zhipu-search,z,zp,zhipu-mcp-search,zmcp-search,zhipu-mcp-reader,zmcp-reader,zhipu-mcp-search-doc,zmcp-doc,zhipu-mcp-repo-structure,zmcp-tree,zhipu-mcp-read-file,zmcp-file,anysearch-domains,as-domains,anysearch-search,as-search,as,anysearch-extract,as-extract,anysearch-batch,as-batch,sciverse-catalog,sv-catalog,sciverse-search,sv-search,sv,sciverse-semantic,sv-semantic,sciverse-read,sv-read,sciverse-relations,sv-relations,context7-library,c7,ctx7,context7-docs,c7d,c7docs,ctx7-docs,deep,dr,research,rs,smoke,sm,doctor,d,diagnose,diag,model,mdl,skills,skill,providers,prov,ui,web,setup,init,config,cfg,regression,reg} ...
+                {agent-guide,search,s,route,rt,route-calibrate,route-cal,rcal,fetch,f,map,m,exa-search,exa,x,exa-similar,xs,zhipu-search,z,zp,zhipu-mcp-search,zmcp-search,zhipu-mcp-reader,zmcp-reader,zhipu-mcp-search-doc,zmcp-doc,zhipu-mcp-repo-structure,zmcp-tree,zhipu-mcp-read-file,zmcp-file,anysearch-domains,as-domains,anysearch-search,as-search,as,anysearch-extract,as-extract,anysearch-batch,as-batch,sciverse-catalog,sv-catalog,sciverse-search,sv-search,sv,sciverse-semantic,sv-semantic,sciverse-read,sv-read,sciverse-relations,sv-relations,context7-library,c7,ctx7,context7-docs,c7d,c7docs,ctx7-docs,deep,dr,research,rs,smoke,sm,doctor,d,diagnose,diag,model,mdl,skills,skill,providers,prov,ui,web,setup,init,config,cfg,regression,reg}
+                ...
 
 供 AI 联网研究使用的 Smart Search 命令行工具。
 
@@ -64,8 +65,8 @@
     smoke (sm)          运行服务商路由与回退冒烟检查。
     doctor (d)          显示脱敏配置与连接检查。
     diagnose (diag)     针对某个服务商进行定向排障。
-    model (mdl)         查看显式配置的服务商模型；通过 config set XAI_MODEL 或
-                        OPENAI_COMPATIBLE_MODEL 修改。
+    model (mdl)         Inspect explicit provider models; use config set
+                        OPENAI_COMPATIBLE_MODEL to change the main model.
     skills (skill)      检查或更新已安装的 smart-search-cli 技能。
     providers (prov)    查看或清除可选服务商持久保存的失败冷却。
     ui (web)            打开临时本地页面，查看配置并测试服务商 Key。
@@ -117,8 +118,8 @@
   --validation {fast,balanced,strict}
   --fallback {auto,off}
   --providers PROVIDERS
-  --stream              为 xAI Responses 或 OpenAI 兼容主搜索使用 stream=true。
-  --no-stream           强制 xAI Responses 或 OpenAI 兼容主搜索使用 stream=false。
+  --stream              Use stream=true for OpenAI-compatible main search.
+  --no-stream           Force stream=false for OpenAI-compatible main search.
   --timeout SECONDS     搜索总时间预算，单位秒；覆盖 SMART_SEARCH_TIMEOUT_SECONDS。
   --format {json,markdown,content}
   --output OUTPUT       将渲染后的输出写入文件。
@@ -784,8 +785,8 @@
   --budget {quick,standard,deep}
   --evidence-dir EVIDENCE_DIR
   --fallback {auto,off}
-  --stream              为 xAI Responses 或 OpenAI 兼容主搜索使用 stream=true。
-  --no-stream           强制 xAI Responses 或 OpenAI 兼容主搜索使用 stream=false。
+  --stream              Use stream=true for OpenAI-compatible main search.
+  --no-stream           Force stream=false for OpenAI-compatible main search.
   --format {json,markdown,content}
   --output OUTPUT       将渲染后的输出写入文件。
 ```
@@ -797,9 +798,9 @@
 别名：`sm`
 
 ```text
-用法：smart-search smoke [-h] [--lang {auto,zh,en}] [--mode {mock,live} |
-                      --mock | --live] [--format {json,markdown,content}]
-                      [--output OUTPUT]
+用法：smart-search smoke [-h] [--lang {auto,zh,en}]
+                      [--mode {mock,live} | --mock | --live]
+                      [--format {json,markdown,content}] [--output OUTPUT]
 
 选项:
   -h, --help            显示此帮助并退出
@@ -1063,10 +1064,9 @@
 
 位置参数:
   providers             Provider ids to check, e.g. exa zhipu. Known:
-                        anysearch, context7, deepseek, exa, firecrawl, jina,
-                        openai-compatible, sciverse, specstream, tavily,
-                        tinyfish, xai-responses, yuanbao, zhipu, zhipu-mcp,
-                        zhipu-mcp-reader.
+                        anysearch, context7, deepseek, exa, firecrawl, jev,
+                        jina, openai-compatible, sciverse, specstream, tavily,
+                        tinyfish, yuanbao, zhipu, zhipu-mcp, zhipu-mcp-reader.
 
 选项:
   -h, --help            显示此帮助并退出
@@ -1109,10 +1109,7 @@
 用法：smart-search setup [-h] [--lang {auto,zh,en}] [--non-interactive]
                       [--advanced] [--skip-skills]
                       [--install-skills INSTALL_SKILLS]
-                      [--skills-root SKILLS_ROOT] [--xai-api-url XAI_API_URL]
-                      [--xai-api-key XAI_API_KEY] [--xai-model XAI_MODEL]
-                      [--xai-tools-explicit XAI_TOOLS_EXPLICIT]
-                      [--xai-stream XAI_STREAM]
+                      [--skills-root SKILLS_ROOT]
                       [--openai-compatible-api-url OPENAI_COMPATIBLE_API_URL]
                       [--openai-compatible-api-key OPENAI_COMPATIBLE_API_KEY]
                       [--openai-compatible-model OPENAI_COMPATIBLE_MODEL]
@@ -1120,6 +1117,7 @@
                       [--openai-compatible-api-mode OPENAI_COMPATIBLE_API_MODE]
                       [--openai-compatible-tools OPENAI_COMPATIBLE_TOOLS]
                       [--openai-compatible-require-web-search OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH]
+                      [--openai-compatible-reasoning-effort OPENAI_COMPATIBLE_REASONING_EFFORT]
                       [--openai-compatible-stream OPENAI_COMPATIBLE_STREAM]
                       [--jev-synthesis-api-url JEV_SYNTHESIS_API_URL]
                       [--jev-synthesis-api-key JEV_SYNTHESIS_API_KEY]
@@ -1178,16 +1176,6 @@
                         codex,claude,cursor,hermes。
   --skills-root SKILLS_ROOT
                         用于便携或测试安装的高级合成 home 目录覆盖；默认使用当前用户的 home 目录。
-  --xai-api-url XAI_API_URL
-                        保存 XAI_API_URL。
-  --xai-api-key XAI_API_KEY
-                        保存 XAI_API_KEY。
-  --xai-model XAI_MODEL
-                        保存 XAI_MODEL。
-  --xai-tools-explicit XAI_TOOLS_EXPLICIT
-                        保存 XAI_TOOLS。
-  --xai-stream XAI_STREAM
-                        保存 XAI_STREAM。
   --openai-compatible-api-url OPENAI_COMPATIBLE_API_URL
                         保存 OPENAI_COMPATIBLE_API_URL。
   --openai-compatible-api-key OPENAI_COMPATIBLE_API_KEY
@@ -1200,13 +1188,17 @@
                         保存 OPENAI_COMPATIBLE_API_MODE（chat-completions 或
                         responses）。
   --openai-compatible-tools OPENAI_COMPATIBLE_TOOLS
-                        保存 OPENAI_COMPATIBLE_TOOLS（web_search 或
-                        web_search_preview；需要 --openai-compatible-api-mode
-                        responses）。
+                        Save OPENAI_COMPATIBLE_TOOLS (web_search,
+                        web_search_preview, or x_search; needs --openai-
+                        compatible-api-mode responses).
   --openai-compatible-require-web-search OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH
                         保存 OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH（true 或
                         false；true 会强制 tool_choice=required，需要 --openai-
                         compatible-tools web_search）。
+  --openai-compatible-reasoning-effort OPENAI_COMPATIBLE_REASONING_EFFORT
+                        Save OPENAI_COMPATIBLE_REASONING_EFFORT (none, low,
+                        medium, high, or xhigh; needs --openai-compatible-api-
+                        mode responses).
   --openai-compatible-stream OPENAI_COMPATIBLE_STREAM
                         保存 OPENAI_COMPATIBLE_STREAM。
   --jev-synthesis-api-url JEV_SYNTHESIS_API_URL
@@ -1225,9 +1217,9 @@
                         保存 SMART_SEARCH_MINIMUM_PROFILE。
   --intent-router INTENT_ROUTER
                         保存 SMART_SEARCH_INTENT_ROUTER。
-  --search-timeout, --search-timeout-seconds SEARCH_TIMEOUT
+  --search-timeout SEARCH_TIMEOUT, --search-timeout-seconds SEARCH_TIMEOUT
                         保存 SMART_SEARCH_TIMEOUT_SECONDS。
-  --provider-cooldown, --provider-cooldown-seconds PROVIDER_COOLDOWN
+  --provider-cooldown PROVIDER_COOLDOWN, --provider-cooldown-seconds PROVIDER_COOLDOWN
                         保存 SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS；0
                         表示关闭可选服务商失败冷却。
   --provider-failure-threshold PROVIDER_FAILURE_THRESHOLD
@@ -1304,7 +1296,7 @@
   --output OUTPUT       将渲染后的输出写入文件。
 ```
 
-解析器默认值：`--non-interactive` = `False`; `--advanced` = `False`; `--skip-skills` = `False`; `--install-skills` = ``; `--skills-root` = ``; `--xai-api-url` = ``; `--xai-api-key` = ``; `--xai-model` = ``; `--xai-tools-explicit` = ``; `--xai-stream` = ``; `--openai-compatible-api-url` = ``; `--openai-compatible-api-key` = ``; `--openai-compatible-model` = ``; `--openai-compatible-fallback-models` = ``; `--openai-compatible-api-mode` = ``; `--openai-compatible-tools` = ``; `--openai-compatible-require-web-search` = ``; `--openai-compatible-stream` = ``; `--jev-synthesis-api-url` = ``; `--jev-synthesis-api-key` = ``; `--jev-synthesis-model` = ``; `--jev-synthesis-api-mode` = ``; `--validation-level` = ``; `--fallback-mode` = ``; `--minimum-profile` = ``; `--intent-router` = ``; `--search-timeout / --search-timeout-seconds` = ``; `--provider-cooldown / --provider-cooldown-seconds` = ``; `--provider-failure-threshold` = ``; `--exa-key` = ``; `--context7-key` = ``; `--zhipu-key` = ``; `--zhipu-api-url` = ``; `--zhipu-search-engine` = ``; `--zhipu-mcp-key` = ``; `--zhipu-mcp-search-api-url` = ``; `--zhipu-mcp-reader-api-url` = ``; `--zhipu-mcp-zread-api-url` = ``; `--zhipu-mcp-timeout` = ``; `--jina-key` = ``; `--jina-reader-api-url` = ``; `--jina-respond-with` = ``; `--jina-timeout` = ``; `--tavily-api-url` = ``; `--tavily-key` = ``; `--firecrawl-api-url` = ``; `--firecrawl-key` = ``; `--tinyfish-key` = ``; `--tinyfish-search-api-url` = ``; `--tinyfish-fetch-api-url` = ``; `--tinyfish-timeout` = ``; `--yuanbao-secret-id` = ``; `--yuanbao-secret-key` = ``; `--yuanbao-api-url` = ``; `--yuanbao-timeout` = ``; `--deepseek-key` = ``; `--deepseek-api-url` = ``; `--deepseek-timeout` = ``; `--anysearch-api-url` = ``; `--anysearch-key` = ``; `--anysearch-timeout` = ``; `--sciverse-api-url` = ``; `--sciverse-token` = ``; `--sciverse-timeout` = ``; `--format` = `json`; `--output` = ``.
+解析器默认值：`--non-interactive` = `False`; `--advanced` = `False`; `--skip-skills` = `False`; `--install-skills` = ``; `--skills-root` = ``; `--openai-compatible-api-url` = ``; `--openai-compatible-api-key` = ``; `--openai-compatible-model` = ``; `--openai-compatible-fallback-models` = ``; `--openai-compatible-api-mode` = ``; `--openai-compatible-tools` = ``; `--openai-compatible-require-web-search` = ``; `--openai-compatible-reasoning-effort` = ``; `--openai-compatible-stream` = ``; `--jev-synthesis-api-url` = ``; `--jev-synthesis-api-key` = ``; `--jev-synthesis-model` = ``; `--jev-synthesis-api-mode` = ``; `--validation-level` = ``; `--fallback-mode` = ``; `--minimum-profile` = ``; `--intent-router` = ``; `--search-timeout / --search-timeout-seconds` = ``; `--provider-cooldown / --provider-cooldown-seconds` = ``; `--provider-failure-threshold` = ``; `--exa-key` = ``; `--context7-key` = ``; `--zhipu-key` = ``; `--zhipu-api-url` = ``; `--zhipu-search-engine` = ``; `--zhipu-mcp-key` = ``; `--zhipu-mcp-search-api-url` = ``; `--zhipu-mcp-reader-api-url` = ``; `--zhipu-mcp-zread-api-url` = ``; `--zhipu-mcp-timeout` = ``; `--jina-key` = ``; `--jina-reader-api-url` = ``; `--jina-respond-with` = ``; `--jina-timeout` = ``; `--tavily-api-url` = ``; `--tavily-key` = ``; `--firecrawl-api-url` = ``; `--firecrawl-key` = ``; `--tinyfish-key` = ``; `--tinyfish-search-api-url` = ``; `--tinyfish-fetch-api-url` = ``; `--tinyfish-timeout` = ``; `--yuanbao-secret-id` = ``; `--yuanbao-secret-key` = ``; `--yuanbao-api-url` = ``; `--yuanbao-timeout` = ``; `--deepseek-key` = ``; `--deepseek-api-url` = ``; `--deepseek-timeout` = ``; `--anysearch-api-url` = ``; `--anysearch-key` = ``; `--anysearch-timeout` = ``; `--sciverse-api-url` = ``; `--sciverse-token` = ``; `--sciverse-timeout` = ``; `--format` = `json`; `--output` = ``.
 
 ## `smart-search config`
 

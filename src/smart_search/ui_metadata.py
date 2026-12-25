@@ -18,7 +18,7 @@ config layer never gains a dependency on the highest.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from .config import Config
@@ -140,38 +140,6 @@ def _f(**kwargs: Any) -> ConfigField:
 
 CONFIG_FIELDS: tuple[ConfigField, ...] = (
     # ---- getting_started: main_search -------------------------------------
-    _f(key="XAI_API_KEY", section="getting_started", tier="essential", kind="secret",
-       label_zh="xAI API Key", label_en="xAI API key",
-       help_zh="用 xAI 做主搜索时填这个。和下面的 OpenAI 兼容接口二选一即可。",
-       help_en="Fill this to use xAI for main search. Either this or the OpenAI-compatible block below is enough.",
-       provider="xai-responses", capabilities=("main_search",), placeholder="xai-...",
-       key_url="https://console.x.ai/team/default/api-keys",
-       docs_url="https://docs.x.ai/docs"),
-    _f(key="XAI_API_URL", section="getting_started", tier="advanced", kind="url",
-       label_zh="xAI API 地址", label_en="xAI Responses API URL",
-       help_zh="用官方地址就别动。走代理或中转时才改。",
-       help_en="Leave it alone unless you go through a proxy or relay.",
-       default="https://api.x.ai/v1", provider="xai-responses", capabilities=("main_search",)),
-    _f(key="XAI_MODEL", section="getting_started", tier="advanced", kind="text",
-       label_zh="xAI 模型", label_en="xAI Responses model",
-       help_zh="留空用默认模型。", help_en="Leave empty for the default model.",
-       default=Config._DEFAULT_MODEL, provider="xai-responses", capabilities=("main_search",)),
-    _f(key="XAI_TOOLS", section="getting_started", tier="advanced", kind="csv",
-       label_zh="xAI 联网工具", label_en="xAI Responses tools",
-       help_zh="逗号分隔。可选 web_search 和 x_search。",
-       help_en="Comma separated. web_search and x_search are the supported values.",
-       default=Config._DEFAULT_XAI_TOOLS, choices=tuple(sorted(Config._ALLOWED_XAI_TOOLS)),
-       provider="xai-responses", capabilities=("main_search",)),
-    _f(key="XAI_REASONING_EFFORT", section="getting_started", tier="advanced", kind="text",
-       label_zh="xAI 推理强度", label_en="xAI reasoning effort",
-       help_zh="允许值 none / low / medium / high / xhigh，取决于模型（例如 xhigh 需要 grok-4.6 及以上，none 只有 grok-4.3 等可关闭推理的模型支持）；留空表示不发送 reasoning.effort。",
-       help_en="Allowed values: none / low / medium / high / xhigh, depending on the model (for example, xhigh needs grok-4.6 or later, and none only works on models that can turn reasoning off, such as grok-4.3); leave empty to omit reasoning.effort.",
-       provider="xai-responses", capabilities=("main_search",)),
-    _f(key="XAI_STREAM", section="getting_started", tier="advanced", kind="bool",
-       label_zh="xAI 流式返回", label_en="xAI stream responses",
-       help_zh="开启后普通搜索和深入搜索的 xAI 请求都用 stream=true；命令行 --stream / --no-stream 可单次覆盖。流式失败不会改用非流式重试。",
-       help_en="When on, xAI requests in search and research use stream=true; --stream / --no-stream overrides a single run. A failed stream is not retried without streaming.",
-       default="false", provider="xai-responses", capabilities=("main_search",)),
     _f(key="OPENAI_COMPATIBLE_API_URL", section="getting_started", tier="essential", kind="url",
        label_zh="OpenAI 兼容接口地址", label_en="OpenAI-compatible API URL",
        help_zh="任何兼容 OpenAI 协议的服务都行。要和下面的 key 一起填才算配好。",
@@ -198,8 +166,8 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
        provider="openai-compatible", capabilities=("main_search",)),
     _f(key="OPENAI_COMPATIBLE_API_MODE", section="getting_started", tier="advanced", kind="enum",
        label_zh="接口模式", label_en="API mode",
-       help_zh="大多数服务用 chat-completions。要让 gpt-6.1-sol 这类只在 Responses 里联网的模型搜索，选 responses，再在下面的联网工具填 web_search。",
-       help_en="Most services want chat-completions. For models such as gpt-6.1-sol that only search through Responses, choose responses and set the tools below to web_search.",
+       help_zh="大多数服务用 chat-completions。要让 gpt-6.1-sol 这类只在 Responses 里联网的模型搜索，选 responses，再在下面的联网工具填 web_search；上游只认旧名时填 web_search_preview。",
+       help_en="Most services want chat-completions. For models such as gpt-6.1-sol that only search through Responses, choose responses and set the tools below to web_search; use web_search_preview for upstreams that only recognize the older name.",
        default=Config._DEFAULT_OPENAI_COMPATIBLE_API_MODE,
        choices=tuple(sorted(Config._ALLOWED_OPENAI_COMPATIBLE_API_MODES)),
        provider="openai-compatible", capabilities=("main_search",)),
@@ -208,18 +176,23 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
     # and counts that preselection as "unchanged". Empty could not be shown and web_search could not be saved.
     _f(key="OPENAI_COMPATIBLE_TOOLS", section="getting_started", tier="advanced", kind="csv",
        label_zh="联网工具", label_en="Responses tools",
-       help_zh="留空表示不发送工具。只在接口模式为 responses 时可用，只随搜索请求发送。用 OpenAI 官方 key 跑 gpt-6.1-sol 这类模型要联网，填 web_search；中转站只认旧名时填 web_search_preview；模型自带搜索（如 gpt-5-search-api）保持留空。",
-       help_en="Leave empty to send no tool. Only with API mode responses, and sent with search requests only. Enter web_search to let models such as gpt-6.1-sol search with an official OpenAI key; enter web_search_preview for relays that only know the older name; keep it empty for models that search on their own, such as gpt-5-search-api.",
-       placeholder="web_search",
+       help_zh="留空表示不发送工具。只在接口模式为 responses 时可用，只随搜索请求发送。可按上游支持情况填 web_search、web_search_preview 或 x_search，多个用英文逗号分隔；若上游拒绝 x_search 且还配置了网页搜索工具，会自动去掉 x_search 重试。联网工具实际能否调用由模型和中转站决定，模型自带搜索时保持留空。",
+       help_en="Leave empty to send no tool. Only with API mode responses, and sent with search requests only. Use web_search, web_search_preview, or x_search as supported by the upstream, separated by commas. If the upstream rejects x_search while a web-search tool is also configured, the request retries without x_search. Actual tool availability depends on the model and relay; keep it empty for models that search on their own.",
+       placeholder="web_search,x_search",
        provider="openai-compatible", capabilities=("main_search",)),
     _f(key="OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH", section="getting_started", tier="advanced", kind="bool",
        label_zh="强制核验联网", label_en="Require verified web search",
        help_zh="默认关闭：搜索请求带上联网工具但不强制调用，回答照常接受，尝试记录里的 web_search_verified 标出是否看到了完成的 web_search 调用。开启后请求加 tool_choice=required，没有完成的调用就报 quality_error。需要接口模式为 responses 且联网工具填了 web_search 或 web_search_preview；中转站不接受 tool_choice 时会返回 400/422，请保持关闭。",
        help_en="Off by default: search requests carry the tools without forcing them, answers are accepted as before, and web_search_verified in the attempt record shows whether a completed web_search call was seen. On, requests add tool_choice=required and an answer without a completed call is a quality_error. Needs API mode responses and the tools above set to web_search or web_search_preview; keep it off for relays that answer tool_choice with 400/422.",
        default="false", provider="openai-compatible", capabilities=("main_search",)),
+    _f(key="OPENAI_COMPATIBLE_REASONING_EFFORT", section="getting_started", tier="advanced", kind="text",
+       label_zh="推理强度", label_en="Reasoning effort",
+       help_zh="可选 none、low、medium、high 或 xhigh，实际支持范围由模型和上游决定；留空表示不发送。设置后需要接口模式为 responses。",
+       help_en="Optional none, low, medium, high, or xhigh; support depends on the model and upstream. Leave empty to omit it. Requires Responses API mode.",
+       provider="openai-compatible", capabilities=("main_search",)),
     _f(key="OPENAI_COMPATIBLE_STREAM", section="getting_started", tier="advanced", kind="bool",
        label_zh="流式返回", label_en="Stream responses",
-       help_zh="部分服务只在流式下才肯长时间思考。", help_en="Some services only think for long under streaming.",
+       help_zh="开启后主搜索请求优先使用流式返回；聊天与 Responses 模式都支持。遇到超时、网络错误、部分服务端错误、流式响应解析失败或流式保护开启时，会自动改用非流式重试；取消请求不回退。", help_en="Prefers streaming for main-search requests in both chat and Responses modes. Falls back to a non-streaming retry on timeouts, network errors, some server errors, stream parsing failures, or when the stream breaker is open. Cancellation is not retried.",
        default="false", provider="openai-compatible", capabilities=("main_search",)),
 
     # ---- providers: Exa ----------------------------------------------------

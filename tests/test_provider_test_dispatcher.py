@@ -1,9 +1,7 @@
 """Single-provider connection testing, the thing `doctor` could only do all at once."""
 
 import asyncio
-import json
 
-import httpx
 import pytest
 
 from smart_search import service
@@ -71,7 +69,8 @@ async def test_failure_is_recorded_into_the_cooldown_store(isolated, monkeypatch
 
 @pytest.mark.asyncio
 async def test_overrides_never_touch_the_health_store(isolated, monkeypatch):
-    service.config.set_config_value("XAI_API_KEY", "saved-key")
+    service.config.set_config_value("OPENAI_COMPATIBLE_API_KEY", "saved-key")
+    service.config.set_config_value("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
     isolated.record_failure("zhipu", service._provider_fingerprint("zhipu"), "auth_error", "401")
 
     async def fake_main(provider_config):
@@ -80,7 +79,7 @@ async def test_overrides_never_touch_the_health_store(isolated, monkeypatch):
 
     monkeypatch.setattr(service, "_safe_test_main_provider_connection", fake_main)
     result = await service.test_provider_connection(
-        "xai-responses", overrides={"XAI_API_KEY": "candidate-key"}
+        "openai-compatible", overrides={"OPENAI_COMPATIBLE_API_KEY": "candidate-key"}
     )
 
     assert result["ok"] is True
@@ -174,104 +173,84 @@ def test_record_probe_result_matches_the_doctor_contract(isolated, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("effort", "stream"), [("medium", True), ("", False)])
-async def test_xai_test_sends_the_configured_reasoning_effort_and_stream(isolated, monkeypatch, xai_requests, effort, stream):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", effort)
-    monkeypatch.setenv("XAI_STREAM", "true" if stream else "false")
+async def test_jev_probe_sends_one_minimal_judgment(isolated, monkeypatch):
+    service.config.set_config_value("TYPESAFE_API_KEY", "jev-key")
+    calls = {}
 
-    result = await service.test_provider_connection("xai-responses")
+    class FakeClient:
+        def __init__(self, settings, deadline, *, verify=True):
+            calls["settings"] = settings
 
+        async def evaluate(self, state, questions, phase):
+            calls.update(state=state, questions=questions, phase=phase)
+            return {"connection": 1.0}
+
+        def usage(self):
+            return {"calls": 1, "input_tokens": 12, "output_tokens": 1, "usage_complete": True, "elapsed_ms": 1}
+
+    monkeypatch.setattr(service, "JevClient", FakeClient)
+    result = await service.test_provider_connection("jev")
+
+    assert result["ok"] is True
     assert result["status"] == "ok"
-    assert len(xai_requests) == 1
-    assert xai_requests[0]["stream"] is stream
-    assert xai_requests[0].get("reasoning") == ({"effort": effort} if effort else None)
-    assert "tools" not in xai_requests[0]
-    assert result["sent"] == {"reasoning_effort": effort, "stream": stream, "tools": []}
+    assert result["probe"] == "live"
+    assert result["recorded_as"] == ""
+    assert result["model"] == calls["settings"].model
+    assert calls["phase"] == "diagnostic"
+    assert calls["state"] == {"diagnostic": "Smart Search connection check"}
+    assert list(calls["questions"]) == ["connection"]
+    assert calls["questions"]["connection"]["type"] == "noul"
+    assert isolated.status("jev")["state"] != "cooldown"
 
 
 @pytest.mark.asyncio
-async def test_xai_test_uses_unsaved_form_values(isolated, monkeypatch, xai_requests):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+async def test_jev_probe_tests_unsaved_values_without_recording_health(isolated, monkeypatch):
+    service.config.set_config_value("TYPESAFE_API_KEY", "saved-key")
+    observed = {}
 
-    result = await service.test_provider_connection(
-        "xai-responses", overrides={"XAI_REASONING_EFFORT": "low", "XAI_STREAM": "true"},
-    )
+    class FakeClient:
+        def __init__(self, settings, deadline, *, verify=True):
+            observed["api_key"] = settings.api_key
+            observed["model"] = settings.model
+            observed["url"] = settings.api_url
 
-    assert result["status"] == "ok"
-    assert xai_requests[0]["reasoning"] == {"effort": "low"}
-    assert xai_requests[0]["stream"] is True
+        async def evaluate(self, state, questions, phase):
+            return {"connection": 1.0}
 
+        def usage(self):
+            return {"calls": 1}
 
-@pytest.mark.asyncio
-async def test_doctor_xai_test_sends_the_configured_reasoning_effort(isolated, monkeypatch, xai_requests):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", "medium")
+    monkeypatch.setattr(service, "JevClient", FakeClient)
+    result = await service.test_provider_connection("jev", overrides={
+        "TYPESAFE_API_KEY": "candidate-key", "TYPESAFE_MODEL": "candidate-model",
+        "TYPESAFE_API_URL": "https://candidate.example/v1",
+    })
 
-    info = await service.doctor()
-
-    assert xai_requests[0]["reasoning"] == {"effort": "medium"}
-    assert info["main_search_connection_tests"]["xai-responses"]["sent"]["reasoning_effort"] == "medium"
-
-
-@pytest.mark.asyncio
-async def test_xai_stream_test_reports_an_error_event_after_http_200(isolated, monkeypatch):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", "true")
-    event = {"type": "error", "error": {"message": "reasoning.effort is not supported"}}
-    original_client = httpx.AsyncClient
-
-    def handler(request):
-        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, text=f"data: {json.dumps(event)}\n\n")
-
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler), **kwargs))
-
-    result = await service.test_provider_connection("xai-responses")
-
-    assert result["status"] != "ok"
-    assert "reasoning.effort is not supported" in result["message"]
-
-
-def answer_xai(monkeypatch, handler):
-    original_client = httpx.AsyncClient
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler), **kwargs))
+    assert result["ok"] is True
+    assert result["recorded_as"] == ""
+    assert observed == {"api_key": "candidate-key", "model": "candidate-model", "url": "https://candidate.example/v1"}
 
 
 @pytest.mark.asyncio
-async def test_xai_stream_test_reports_a_stream_without_text(isolated, monkeypatch):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", "true")
-    completed = {"type": "response.completed", "response": {"status": "completed", "output": []}}
-    answer_xai(monkeypatch, lambda request: httpx.Response(
-        200, headers={"Content-Type": "text/event-stream"}, text=f"data: {json.dumps(completed)}\n\n"))
+async def test_jev_probe_reports_missing_key_and_upstream_failure(isolated, monkeypatch):
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    result = await service.test_provider_connection("jev")
+    assert result["status"] == "not_configured"
+    assert result["ok"] is False
 
-    result = await service.test_provider_connection("xai-responses")
+    service.config.set_config_value("TYPESAFE_API_KEY", "bad-key")
 
-    assert result["status"] == "warning"
+    class FailingClient:
+        def __init__(self, settings, deadline, *, verify=True):
+            pass
 
+        async def evaluate(self, state, questions, phase):
+            raise service.ProviderCallError("auth_error", "credential rejected")
 
-@pytest.mark.asyncio
-async def test_xai_test_message_names_the_sent_parameters(isolated, monkeypatch, xai_requests):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_REASONING_EFFORT", "medium")
-    monkeypatch.setenv("XAI_STREAM", "true")
-
-    result = await service.test_provider_connection("xai-responses")
-
-    assert "reasoning.effort=medium, stream=true, tools=[]" in result["message"]
-
-
-@pytest.mark.asyncio
-async def test_xai_test_reports_sent_parameters_when_it_times_out(isolated, monkeypatch):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    monkeypatch.setenv("XAI_STREAM", "true")
-
-    def handler(request):
-        raise httpx.ReadTimeout("timed out", request=request)
-
-    answer_xai(monkeypatch, handler)
-
-    result = await service.test_provider_connection("xai-responses")
-
-    assert result["status"] == "timeout"
-    assert result["sent"] == {"reasoning_effort": "", "stream": True, "tools": []}
+    monkeypatch.setattr(service, "JevClient", FailingClient)
+    result = await service.test_provider_connection("jev")
+    assert result["ok"] is False
+    assert result["status"] == "auth_error"
+    assert "credential rejected" in result["message"]
+    assert "bad-key" not in result["message"]
+    assert isolated.status("jev")["state"] != "cooldown"

@@ -885,16 +885,14 @@ def _format_config_markdown(data: dict[str, Any]) -> str:
 def _format_model_markdown(data: dict[str, Any]) -> str:
     lines = [tr('# Smart Search Model'), "", tr('Status: {0}', _status_label(data.get('ok')))]
     rows = []
-    if data.get("xai_model"):
-        rows.append(["xai-responses", data.get("xai_model")])
-    if "xai_stream" in data:
-        rows.append([tr('xai-responses stream'), "true" if data["xai_stream"] else "false"])
     if data.get("openai_compatible_model"):
         rows.append(["openai-compatible", data.get("openai_compatible_model")])
     if data.get("openai_compatible_api_mode"):
         rows.append([tr('openai-compatible API mode'), data.get("openai_compatible_api_mode")])
     if data.get("openai_compatible_tools"):
         rows.append([tr('openai-compatible tools'), ", ".join(data["openai_compatible_tools"])])
+    if data.get("openai_compatible_reasoning_effort"):
+        rows.append([tr('openai-compatible reasoning effort'), data["openai_compatible_reasoning_effort"]])
     fallback_models = data.get("openai_compatible_fallback_models") or []
     if fallback_models:
         rows.append([tr('openai-compatible fallback'), ", ".join(fallback_models)])
@@ -1257,7 +1255,6 @@ def _format_content(command: str, data: dict[str, Any]) -> str:
         ]
         if capability_bits:
             lines.append(tr('Capabilities: ') + ", ".join(capability_bits))
-        router = data.get("intent_router_status") or {}
         cooling = (data.get("provider_health") or {}).get("cooldown_providers") or []
         if cooling:
             lines.append(
@@ -1308,8 +1305,6 @@ def _format_content(command: str, data: dict[str, Any]) -> str:
         if data.get("error"):
             return tr('Model {0}: {1}\n', _status_label(data.get('ok')), _error_summary(data))
         rows = []
-        if data.get("xai_model"):
-            rows.append(tr('xai-responses={0}', data.get('xai_model')))
         if data.get("openai_compatible_model"):
             rows.append(tr('openai-compatible={0}', data.get('openai_compatible_model')))
         if data.get("current_model"):
@@ -1455,8 +1450,8 @@ def _print_result(command: str, data: dict[str, Any], fmt: str, output: str = ""
 
 def _add_stream_args(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--stream", dest="stream", action="store_true", default=None, help="Use stream=true for xAI Responses or OpenAI-compatible main search.")
-    group.add_argument("--no-stream", dest="stream", action="store_false", help="Force stream=false for xAI Responses or OpenAI-compatible main search.")
+    group.add_argument("--stream", dest="stream", action="store_true", default=None, help="Use stream=true for OpenAI-compatible main search.")
+    group.add_argument("--no-stream", dest="stream", action="store_false", help="Force stream=false for OpenAI-compatible main search.")
 
 
 def _add_format_args(parser: argparse.ArgumentParser) -> None:
@@ -1503,7 +1498,6 @@ def _t(lang: str, zh: str, en: str) -> str:
 
 def _display_provider(provider: str, lang: str) -> str:
     names = {
-        "xai-responses": "xAI Responses",
         "openai-compatible": "OpenAI-compatible",
         "zhipu": _t(lang, "智谱", "Zhipu"),
         "zhipu-mcp": _t(lang, "智谱 Coding Plan MCP", "Zhipu Coding Plan MCP"),
@@ -1739,7 +1733,7 @@ def _prompt_provider_multi_select(
         "两个": "all",
         "both": "all",
         "all": "all",
-        "xai": "xai-responses",
+        "xai": "openai-compatible",
         "openai": "openai-compatible",
         "ctx7": "context7",
         "context": "context7",
@@ -1840,12 +1834,12 @@ def _prompt_main_search(values: dict[str, str], current: dict[str, str], lang: s
     status = _setup_status_from_values(merged)
     configured = status["main_search"]["configured"]
     jev_mode = service.normalize_router_mode(merged.get("SMART_SEARCH_INTENT_ROUTER") or "jev") == "jev"
-    default_selected = configured or ([] if jev_mode else ["xai-responses"])
+    default_selected = configured or ([] if jev_mode else ["openai-compatible"])
     _write_stderr(
         _t(
             lang,
-            "\n[1/3 按需] main_search 主搜索\n用途: 负责综合搜索回答；深入搜索的结果汇总使用独立配置。\n推荐: 有 xAI key 选 xai；有中转服务选 openai；两者都配可以同能力兜底。\n",
-            "\n[1/3 Optional] main_search primary search\nPurpose: broad search answers; research synthesis uses separate settings.\nRecommended: choose xai for an xAI key, openai for a relay, or both for same-capability fallback.\n",
+            "\n[1/3 按需] main_search 主搜索\n用途: 负责综合搜索回答；深入搜索的结果汇总使用独立配置。\n推荐: 使用 OpenAI 兼容接口；Responses 模式可按上游能力启用网页/X 搜索与推理强度。\n",
+            "\n[1/3 Optional] main_search primary search\nPurpose: broad search answers; research synthesis uses separate settings.\nRecommended: use an OpenAI-compatible endpoint; Responses mode can enable web/X tools and reasoning when supported upstream.\n",
         )
     )
     selected = _prompt_provider_multi_select(
@@ -1854,19 +1848,10 @@ def _prompt_main_search(values: dict[str, str], current: dict[str, str], lang: s
             "选择 main_search provider",
             "Choose main_search providers",
         ),
-        ["xai-responses", "openai-compatible"],
+        ["openai-compatible"],
         default_selected,
         lang,
     )
-    if "xai-responses" in selected:
-        values["XAI_API_KEY"] = _prompt_value("XAI_API_KEY", "xAI API key", current.get("XAI_API_KEY", ""), lang=lang)
-        values["XAI_MODEL"] = _prompt_value(
-            "XAI_MODEL",
-            _t(lang, "xAI Responses 模型", "xAI Responses model"),
-            current.get("XAI_MODEL", ""),
-            optional=True,
-            lang=lang,
-        )
     if "openai-compatible" in selected:
         values["OPENAI_COMPATIBLE_API_URL"] = _prompt_value(
             "OPENAI_COMPATIBLE_API_URL",
@@ -2281,14 +2266,14 @@ def _write_setup_examples(lang: str) -> None:
         _t(
             lang,
             "\n不知道怎么填: 先配置一个检索渠道；深入搜索再按需添加网页读取。\n"
-            "  main_search: xAI Responses，或 OpenAI-compatible（示例: https://api.openai.com/v1）\n"
+            "  main_search: OpenAI 兼容接口（示例: https://api.openai.com/v1）；Responses 模式按上游支持启用网页/X 搜索和推理强度。\n"
             "  docs_search: 文档/API 优先 Context7；官方域名、论文和低噪声发现再配 Exa。\n"
             "  web_fetch: Tavily 官方地址是 https://api.tavily.com；号池填 https://<host>/api/tavily。\n"
             "  路由: 可选 TypeSafe Jev；普通搜索单轮，research 才会按缺口继续。\n"
             "  jev: 可跳过 main_search；汇总模型单独配置。\n"
             "  key 都填你自己控制台里的；Zhipu / Firecrawl 可以之后再补。\n",
             "\nIf unsure: configure one retrieval channel; add page reading for research.\n"
-            "  main_search: xAI Responses, or OpenAI-compatible (example: https://api.openai.com/v1)\n"
+            "  main_search: OpenAI-compatible endpoint (example: https://api.openai.com/v1); Responses mode enables web/X tools and reasoning when supported upstream.\n"
             "  docs_search: Context7 for docs/API first; add Exa for official domains, papers, and low-noise discovery.\n"
             "  web_fetch: official Tavily endpoint is https://api.tavily.com; pooled endpoints use https://<host>/api/tavily.\n"
             "  Routing: optional TypeSafe Jev; search is single-pass and research follows gaps.\n"
@@ -2355,17 +2340,14 @@ def _run_advanced_setup_prompts(values: dict[str, str], current: dict[str, str],
         )
     )
     prompts = [
-        ("XAI_API_URL", "xAI Responses API URL", True),
-        ("XAI_API_KEY", "xAI API key", True),
-        ("XAI_MODEL", "xAI Responses model", True),
-        ("XAI_TOOLS", "xAI Responses tools (web_search,x_search)", True),
         ("OPENAI_COMPATIBLE_API_URL", "OpenAI-compatible API URL", True),
         ("OPENAI_COMPATIBLE_API_KEY", "OpenAI-compatible API key", True),
         ("OPENAI_COMPATIBLE_MODEL", "OpenAI-compatible model", True),
         ("OPENAI_COMPATIBLE_FALLBACK_MODELS", "OpenAI-compatible fallback models (comma-separated)", True),
         ("OPENAI_COMPATIBLE_API_MODE", "OpenAI-compatible API mode (chat-completions/responses)", True),
-        ("OPENAI_COMPATIBLE_TOOLS", "OpenAI-compatible Responses tools (web_search; needs API mode responses)", True),
+        ("OPENAI_COMPATIBLE_TOOLS", "OpenAI-compatible Responses tools (web_search, web_search_preview, x_search; needs API mode responses)", True),
         ("OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH", "Require a completed Responses web_search (true/false; needs web_search tools)", True),
+        ("OPENAI_COMPATIBLE_REASONING_EFFORT", "Responses reasoning effort (none/low/medium/high/xhigh, optional)", True),
         ("OPENAI_COMPATIBLE_STREAM", "OpenAI-compatible stream mode (true/false)", True),
         ("SMART_SEARCH_JEV_SYNTHESIS_API_URL", "JEV synthesis API URL", True),
         ("SMART_SEARCH_JEV_SYNTHESIS_API_KEY", "JEV synthesis API key", True),
@@ -2790,23 +2772,25 @@ def _run_setup(args: argparse.Namespace) -> int:
         data = {"ok": False, "error_type": "parameter_error", "error": str(e), "config_file": service.config_path()["config_file"]}
         return _print_result("setup", data, args.format, args.output)
 
+    legacy_xai_setup = any(
+        getattr(args, key, "")
+        for key in ("xai_api_url", "xai_api_key", "xai_model", "xai_tools_explicit", "xai_stream")
+    )
     values = {
         "SMART_SEARCH_TIMEOUT_SECONDS": args.search_timeout,
         "SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS": args.provider_cooldown,
         "SMART_SEARCH_PROVIDER_FAILURE_THRESHOLD": args.provider_failure_threshold,
-        "XAI_API_URL": args.xai_api_url,
-        "XAI_API_KEY": args.xai_api_key,
-        "XAI_MODEL": args.xai_model,
-        "XAI_TOOLS": args.xai_tools_explicit,
-        "XAI_STREAM": args.xai_stream,
-        "OPENAI_COMPATIBLE_API_URL": args.openai_compatible_api_url,
-        "OPENAI_COMPATIBLE_API_KEY": args.openai_compatible_api_key,
-        "OPENAI_COMPATIBLE_MODEL": args.openai_compatible_model,
+        "OPENAI_COMPATIBLE_API_URL": args.openai_compatible_api_url or args.xai_api_url,
+        "OPENAI_COMPATIBLE_API_KEY": args.openai_compatible_api_key or args.xai_api_key,
+        "OPENAI_COMPATIBLE_MODEL": args.openai_compatible_model or args.xai_model,
         "OPENAI_COMPATIBLE_FALLBACK_MODELS": args.openai_compatible_fallback_models,
-        "OPENAI_COMPATIBLE_API_MODE": args.openai_compatible_api_mode,
-        "OPENAI_COMPATIBLE_TOOLS": args.openai_compatible_tools,
+        # The retired xAI-only flags mapped to the Responses API; keep that
+        # meaning when callers have not chosen a mode on the unified channel.
+        "OPENAI_COMPATIBLE_API_MODE": args.openai_compatible_api_mode or ("responses" if legacy_xai_setup else ""),
+        "OPENAI_COMPATIBLE_TOOLS": args.openai_compatible_tools or args.xai_tools_explicit or "",
         "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH": args.openai_compatible_require_web_search,
-        "OPENAI_COMPATIBLE_STREAM": args.openai_compatible_stream,
+        "OPENAI_COMPATIBLE_REASONING_EFFORT": args.openai_compatible_reasoning_effort,
+        "OPENAI_COMPATIBLE_STREAM": args.openai_compatible_stream or args.xai_stream,
         "SMART_SEARCH_JEV_SYNTHESIS_API_URL": args.jev_synthesis_api_url,
         "SMART_SEARCH_JEV_SYNTHESIS_API_KEY": args.jev_synthesis_api_key,
         "SMART_SEARCH_JEV_SYNTHESIS_MODEL": args.jev_synthesis_model,
@@ -2894,6 +2878,11 @@ def _run_setup(args: argparse.Namespace) -> int:
             service.config.check_openai_compatible_web_search_policy(
                 values.get("OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH") or service.config._get_config_value("OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH", "") or "",
                 values.get("OPENAI_COMPATIBLE_TOOLS") or service.config.openai_compatible_tools_raw,
+                values.get("OPENAI_COMPATIBLE_API_MODE") or service.config._get_config_value("OPENAI_COMPATIBLE_API_MODE", "") or "",
+            )
+        if any(values.get(key) for key in ("OPENAI_COMPATIBLE_REASONING_EFFORT", "OPENAI_COMPATIBLE_API_MODE")):
+            service.config.check_openai_compatible_reasoning_mode(
+                values.get("OPENAI_COMPATIBLE_REASONING_EFFORT") or service.config._get_config_value("OPENAI_COMPATIBLE_REASONING_EFFORT", "") or "",
                 values.get("OPENAI_COMPATIBLE_API_MODE") or service.config._get_config_value("OPENAI_COMPATIBLE_API_MODE", "") or "",
             )
 
@@ -3376,7 +3365,7 @@ def build_parser() -> argparse.ArgumentParser:
     model_parser = sub.add_parser(
         "model",
         aliases=COMMAND_ALIASES["model"],
-        help="Inspect explicit provider models; use config set XAI_MODEL or OPENAI_COMPATIBLE_MODEL to change them.",
+        help="Inspect explicit provider models; use config set OPENAI_COMPATIBLE_MODEL to change the main model.",
     )
     model_parser.set_defaults(command="model")
     model_sub = model_parser.add_subparsers(dest="model_command", required=True, parser_class=SmartSearchArgumentParser)
@@ -3510,18 +3499,19 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help="Advanced synthetic home-directory override for portable or test installs; defaults to the current user's home directory.",
     )
-    setup_parser.add_argument("--xai-api-url", default="", help="Save XAI_API_URL.")
-    setup_parser.add_argument("--xai-api-key", default="", help="Save XAI_API_KEY.")
-    setup_parser.add_argument("--xai-model", default="", help="Save XAI_MODEL.")
-    setup_parser.add_argument("--xai-tools-explicit", default="", help="Save XAI_TOOLS.")
-    setup_parser.add_argument("--xai-stream", default="", help="Save XAI_STREAM.")
+    setup_parser.add_argument("--xai-api-url", default="", help=argparse.SUPPRESS)
+    setup_parser.add_argument("--xai-api-key", default="", help=argparse.SUPPRESS)
+    setup_parser.add_argument("--xai-model", default="", help=argparse.SUPPRESS)
+    setup_parser.add_argument("--xai-tools-explicit", default="", help=argparse.SUPPRESS)
+    setup_parser.add_argument("--xai-stream", default="", help=argparse.SUPPRESS)
     setup_parser.add_argument("--openai-compatible-api-url", default="", help="Save OPENAI_COMPATIBLE_API_URL.")
     setup_parser.add_argument("--openai-compatible-api-key", default="", help="Save OPENAI_COMPATIBLE_API_KEY.")
     setup_parser.add_argument("--openai-compatible-model", default="", help="Save OPENAI_COMPATIBLE_MODEL.")
     setup_parser.add_argument("--openai-compatible-fallback-models", default="", help="Save OPENAI_COMPATIBLE_FALLBACK_MODELS.")
     setup_parser.add_argument("--openai-compatible-api-mode", default="", help="Save OPENAI_COMPATIBLE_API_MODE (chat-completions or responses).")
-    setup_parser.add_argument("--openai-compatible-tools", default="", help="Save OPENAI_COMPATIBLE_TOOLS (web_search or web_search_preview; needs --openai-compatible-api-mode responses).")
+    setup_parser.add_argument("--openai-compatible-tools", default="", help="Save OPENAI_COMPATIBLE_TOOLS (web_search, web_search_preview, or x_search; needs --openai-compatible-api-mode responses).")
     setup_parser.add_argument("--openai-compatible-require-web-search", default="", help="Save OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH (true or false; true forces tool_choice=required and needs --openai-compatible-tools web_search).")
+    setup_parser.add_argument("--openai-compatible-reasoning-effort", default="", help="Save OPENAI_COMPATIBLE_REASONING_EFFORT (none, low, medium, high, or xhigh; needs --openai-compatible-api-mode responses).")
     setup_parser.add_argument("--openai-compatible-stream", default="", help="Save OPENAI_COMPATIBLE_STREAM.")
     setup_parser.add_argument("--jev-synthesis-api-url", default="", help="Save SMART_SEARCH_JEV_SYNTHESIS_API_URL.")
     setup_parser.add_argument("--jev-synthesis-api-key", default="", help="Save SMART_SEARCH_JEV_SYNTHESIS_API_KEY.")

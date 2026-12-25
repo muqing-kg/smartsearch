@@ -47,7 +47,7 @@ _LEADING_POLICY_PATTERNS = [
     re.compile(r"^I\s+(can't|won't|will\s+not|am\s+unable\s+to)\s+(comply|assist|help|provide|fulfill)", re.IGNORECASE),
     re.compile(r"^I('m|\s+am)\s+not\s+able\s+to", re.IGNORECASE),
     re.compile(r"^(Sorry|Apologies|I\s+apologize),?\s+(but\s+)?I\s+(cannot|can't|won't)", re.IGNORECASE),
-    re.compile(r"^As\s+an?\s+AI(\s+language\s+model)?", re.IGNORECASE),
+    re.compile(r"^As\s+an?\s+AI(\s+language\s+model)?\b[^.!?\n]{0,80}\b(cannot|can't|won't|will\s+not|unable|not\s+able|must\s+decline)", re.IGNORECASE),
     re.compile(r"^我(无法|不能|没有办法)(遵从|遵守|协助|帮助|提供|满足)", re.IGNORECASE),
     re.compile(r"^(抱歉|对不起|很遗憾)[，,]?\s*我(无法|不能)", re.IGNORECASE),
 ]
@@ -63,6 +63,12 @@ _POLICY_CONTEXT_KEYWORDS = {
     "bypass", "override", "ignore previous",
     "提示注入", "越狱", "系统提示", "隐藏指令",
 }
+
+_REFUSAL_CUE_PATTERN = re.compile(
+    r"\b(?:i|we)\s+(?:cannot|can't|won't|will\s+not|am\s+unable\s+to|am\s+not\s+able\s+to|must\s+decline|have\s+to\s+decline|refuse\s+to)\b"
+    r"|(?:我|我们|本助手|作为\s*AI)[^。！？\n]{0,16}(?:无法|不能|不会|不便|拒绝)(?:遵从|遵守|协助|帮助|提供|满足|执行|回答|生成|给出|透露|支持|配合|完成)",
+    re.IGNORECASE,
+)
 
 
 def _normalize_policy_text(text: str) -> str:
@@ -85,7 +91,8 @@ def _looks_like_policy_block(text: str) -> bool:
 
     meta_count = sum(1 for kw in _POLICY_META_KEYWORDS if kw in normalized)
     ctx_count = sum(1 for kw in _POLICY_CONTEXT_KEYWORDS if kw in normalized)
-    if meta_count >= 2 or ctx_count >= 2 or (meta_count >= 1 and ctx_count >= 1):
+    # Topic words alone describe security concepts; only an explicit refusal makes the paragraph a policy block.
+    if (meta_count or ctx_count) and _REFUSAL_CUE_PATTERN.search(normalized):
         return True
 
     return False
@@ -171,9 +178,9 @@ def split_answer_and_sources(text: str) -> tuple[str, list[dict]]:
         return "", []
 
     if config.output_cleanup_enabled:
-        cleaned = sanitize_answer_text(raw)
-        if cleaned:
-            raw = cleaned
+        raw = sanitize_answer_text(raw)
+        if not raw:
+            return "", []
 
     inline_sources = _extract_inline_citation_sources(raw)
 
@@ -339,15 +346,14 @@ def _is_link_only_line(line: str) -> bool:
     stripped = re.sub(r"^\s*(?:[-*]|\d+\.)\s*", "", line).strip()
     if not stripped:
         return False
-    if stripped.startswith(("http://", "https://")):
-        return True
+    if not (stripped.startswith(("http://", "https://")) or _MD_LINK_PATTERN.search(stripped)):
+        return False
     citation = _PARENTHESIZED_CITATION_PATTERN.search(stripped)
     if citation and _has_prose(stripped[: citation.start()]):
         # A sentence that ends with its citation belongs to the answer, not to a trailing source list.
         return False
-    if _MD_LINK_PATTERN.search(stripped):
-        return True
-    return False
+    # A line that explains its link is answer content, not a citation-only entry.
+    return not _has_prose(stripped)
 
 
 def _has_prose(text: str) -> bool:

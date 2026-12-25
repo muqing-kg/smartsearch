@@ -72,9 +72,9 @@ smart-search config set SMART_SEARCH_JEV_SYNTHESIZE auto
 5. 不足时从尚未执行的动作再次选择：已有计划子问题、有限缺口检索词、另一引擎、发现 URL 后阅读正文。同一引擎可以使用不同 query；完全相同的 provider/操作/query/URL 不重复。Jev 判断候选，不生成自由文本查询；原问题仍用于最终证据判断。
 6. 达到轮数、时间上限、没有新候选或持续无新证据时停止，保留部分结果和真实停止原因。Jev 缺 Key、请求失败或无合适选择时，允许 fallback 则使用已配置且允许的固定能力兜底，不调用旧远程 embedding/classifier；无法判断的证据标为 unverified。`--fallback off` 禁止这种兜底和补搜；research 仍可读取首次发现的 URL 以满足引用约束。`--extra-sources N` 设置普通搜索所选渠道的结果数量，上限 20。
 
-支持现有 xAI、OpenAI-compatible、Exa、Context7、Zhipu REST/MCP、Tavily、Jina、Firecrawl、AnySearch 的对应搜索或抓取操作，以及 TinyFish、DeepSeek、SpecStream（实验性）的搜索与抓取和元宝搜索的搜索。SpecStream 配了 Key 后和其他渠道一样按中立简介参与 Jev 打分，可能被第一个选中；没有 Jev 判断时，本地规则把它排在同能力的其他服务商之后。候选目录以当前程序实际注册的渠道为准。没有已知 URL 时不提供抓取选项；每轮最多考虑 5 个已知 URL。Sciverse 保留原有 explicit-only 限制，仓库检索和 site map 仍通过独立命令执行。
+支持现有 OpenAI 兼容接口、Exa、Context7、Zhipu REST/MCP、Tavily、Jina、Firecrawl、AnySearch 的对应搜索或抓取操作，以及 TinyFish、DeepSeek、SpecStream（实验性）的搜索与抓取和元宝搜索的搜索。SpecStream 配了 Key 后和其他渠道一样按中立简介参与 Jev 打分，可能被第一个选中；没有 Jev 判断时，本地规则把它排在同能力的其他服务商之后。候选目录以当前程序实际注册的渠道为准。没有已知 URL 时不提供抓取选项；每轮最多考虑 5 个已知 URL。Sciverse 保留原有 explicit-only 限制，仓库检索和 site map 仍通过独立命令执行。
 
-默认直接返回组织好的证据给调用方模型。Grok 只有被选为搜索渠道时才会作为检索模型调用。最后汇总只使用 `SMART_SEARCH_JEV_SYNTHESIS_*` 指定的独立地址、Key、模型和接口模式；`XAI_MODEL`、`OPENAI_COMPATIBLE_MODEL` 和单次搜索的 `--model` 都不影响它。汇总请求只附证据，不附搜索工具；汇总失败时保留检索证据并返回 warning。显式 `--providers` 限制下，需包含 `jev-synthesis` 才允许调用独立汇总模型。
+默认直接返回组织好的证据给调用方模型。配置在 OpenAI 兼容接口上的模型只在被选为主搜索时调用。最后汇总只使用 `SMART_SEARCH_JEV_SYNTHESIS_*` 指定的独立地址、Key、模型和接口模式；`OPENAI_COMPATIBLE_MODEL` 和单次搜索的 `--model` 都不影响它。汇总请求只附证据，不附搜索工具；汇总失败时保留检索证据并返回 warning。显式 `--providers` 限制下，需包含 `jev-synthesis` 才允许调用独立汇总模型。
 
 `SMART_SEARCH_JEV_SYNTHESIZE` 有三种模式，配置文件和环境变量都支持：
 
@@ -84,7 +84,7 @@ smart-search config set SMART_SEARCH_JEV_SYNTHESIZE auto
 
 启用自动判断：`smart-search config set SMART_SEARCH_JEV_SYNTHESIZE auto`。原有 JSON 布尔值和 `1/0`、`yes/no`、`on/off` 仍兼容。独立汇总连接缺失或被限制时，自动模式直接返回证据；地址、Key、模型名只填写一部分会报告配置错误，不会调用主模型。Jev 判断失败、超时或响应无效时也返回证据并记录原因。过滤未开启时，判断依据是最终未过滤的证据；长文使用带有截断标记的预览。
 
-`research` 保留研究计划、子问题、正文证据和报告字段，由 Jev 选择每轮检索/阅读动作。quick 最多 2 轮、每轮 1 操作、每渠道 3 结果及 45 秒；standard 为 3/2/5 及 120 秒；deep 上限 10/10/20，并使用配置总超时。这些上限还受用户 JEV 配置约束，deep 默认也不会自动扩大到最大值。deep 使用 strict，其他 budget 使用 balanced。同一轮中一个渠道先返回结果后，其余索引搜索和网页读取最多再等 15 秒（或本轮已用时间）就取消；搜索模型（xAI 等主搜索）自己联网搜索、耗时更长，会等到本轮检索超时。搜索摘要与模型回答只作发现候选，只有实际 fetched/read 正文能进入 citations；Context7 实际文档属于 read，库介绍不属于。`--evidence-dir` 或默认证据目录保存 `00-plan.json`、正文 Markdown、`summary.json` 和 `report.json`；正文失败或缺口未解决会明确标记。`deep` 命令继续是离线规划器。
+`research` 保留研究计划、子问题、正文证据和报告字段，由 Jev 选择每轮检索/阅读动作。quick 最多 2 轮、每轮 1 操作、每渠道 3 结果及 45 秒；standard 为 3/2/5 及 120 秒；deep 上限 10/10/20，并使用配置总超时。这些上限还受用户 JEV 配置约束，deep 默认也不会自动扩大到最大值。deep 使用 strict，其他 budget 使用 balanced。同一轮中一个渠道先返回结果后，其余索引搜索和网页读取最多再等 15 秒（或本轮已用时间）就取消；OpenAI 兼容接口的主搜索模型自己联网搜索、耗时更长，会等到本轮检索超时。搜索摘要与模型回答只作发现候选，只有实际 fetched/read 正文能进入 citations；Context7 实际文档属于 read，库介绍不属于。`--evidence-dir` 或默认证据目录保存 `00-plan.json`、正文 Markdown、`summary.json` 和 `report.json`；正文失败或缺口未解决会明确标记。`deep` 命令继续是离线规划器。
 
 ## 二分过滤
 

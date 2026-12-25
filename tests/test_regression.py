@@ -279,8 +279,6 @@ def test_readme_language_split_and_provider_links_are_documented():
     assert "README.zh-CN.md" in package_json
 
     provider_markers = [
-        "https://docs.x.ai/docs",
-        "https://console.x.ai/team/default/api-keys",
         "https://platform.openai.com/docs",
         "https://platform.openai.com/api-keys",
         "https://docs.exa.ai/",
@@ -296,6 +294,9 @@ def test_readme_language_split_and_provider_links_are_documented():
     for marker in provider_markers:
         assert marker in readme
         assert marker in readme_zh
+    for retired in ("https://docs.x.ai/docs", "https://console.x.ai/team/default/api-keys"):
+        assert retired not in readme
+        assert retired not in readme_zh
 
 
 def test_deep_research_shared_skill_files_are_synchronized():

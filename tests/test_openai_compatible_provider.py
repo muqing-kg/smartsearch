@@ -2,6 +2,22 @@ import asyncio
 import httpx
 import json
 import pytest
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("结论 **https://example.com/bold**。", ["https://example.com/bold"]),
+    ("详见 __https://example.org/under__，继续。", ["https://example.org/under"]),
+    ("**https://example.com/path**后接说明", ["https://example.com/path"]),
+    ("***https://example.com/nested***！", ["https://example.com/nested"]),
+    ("**https://example.com/path_**", ["https://example.com/path_"]),
+    ("保留 https://example.com/a_b_c 和 https://example.com/trailing_", [
+        "https://example.com/a_b_c", "https://example.com/trailing_",
+    ]),
+])
+def test_inline_url_sources_unwrap_markdown_bold(answer, expected):
+    from smart_search.providers.openai_compatible import OpenAICompatibleSearchProvider
+
+    assert [source["url"] for source in OpenAICompatibleSearchProvider._extract_inline_urls(answer)] == expected
 import time
 
 from smart_search.providers.openai_compatible import OpenAICompatibleSearchProvider, reset_openai_compatible_breakers
@@ -156,20 +172,11 @@ async def test_responses_tools_ride_on_search_only(monkeypatch, tools, require):
 
 
 @pytest.mark.asyncio
-async def test_chat_completions_never_sends_tools(monkeypatch):
-    provider = OpenAICompatibleSearchProvider(
-        "https://api.example.com/v1", "test-key", "gpt-5-search-api", api_mode="chat-completions", tools=["web_search"],
-    )
-    captured = {}
-
-    async def fake(headers, payload, ctx=None):
-        captured["payload"] = payload
-        return "answer"
-
-    monkeypatch.setattr(provider, "_execute_with_transport_fallback", fake)
-    await provider.search("latest python release")
-
-    assert "tools" not in captured["payload"] and "messages" in captured["payload"]
+async def test_chat_completions_rejects_responses_only_tools():
+    with pytest.raises(ValueError, match="require API mode responses"):
+        OpenAICompatibleSearchProvider(
+            "https://api.example.com/v1", "test-key", "gpt-5-search-api", api_mode="chat-completions", tools=["web_search"],
+        )
 
 
 @pytest.mark.asyncio
@@ -831,30 +838,30 @@ async def test_parse_completion_response_falls_back_to_sse():
 
 @pytest.mark.asyncio
 async def test_parse_completion_response_empty_choices():
-    """验证空 choices 返回空字符串"""
+    """Empty choices are not a successful answer."""
     provider = OpenAICompatibleSearchProvider("https://api.example.com", "test-key", "test-model")
     response = DummyResponse(
         text='{"choices":[]}',
         json_data={"choices": []},
     )
 
-    result = await provider._parse_completion_response(response)
-
-    assert result == ""
+    with pytest.raises(ProviderCallError) as error:
+        await provider._parse_completion_response(response)
+    assert error.value.error_type == "provider_error"
 
 
 @pytest.mark.asyncio
 async def test_parse_completion_response_null_content():
-    """验证 content 为 null 时返回空字符串"""
+    """Null content without a tool call is not a successful answer."""
     provider = OpenAICompatibleSearchProvider("https://api.example.com", "test-key", "test-model")
     response = DummyResponse(
         text='{"choices":[{"message":{"content":null}}]}',
         json_data={"choices": [{"message": {"content": None}}]},
     )
 
-    result = await provider._parse_completion_response(response)
-
-    assert result == ""
+    with pytest.raises(ProviderCallError) as error:
+        await provider._parse_completion_response(response)
+    assert error.value.error_type == "provider_error"
 
 
 @pytest.mark.asyncio
@@ -1204,3 +1211,36 @@ async def test_diagnose_preserves_native_search_without_a_tool_signal(monkeypatc
         "https://relay.example/v1", "dummy", "model", api_mode="responses", stream=False, timeout_seconds=3,
     )
     assert (result["status"], result["web_search_verified"], result["source_count"]) == ("ok", None, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True])
+async def test_rejected_x_search_retries_with_remaining_web_tool(monkeypatch, stream):
+    def respond(body):
+        tool_types = [tool["type"] for tool in body.get("tools", [])]
+        if "x_search" in tool_types:
+            return httpx.Response(400, json={"error": {"message": "Unsupported tool: x_search"}})
+        terminal = {"status": "completed", "output": [_CITED_ANSWER]}
+        if body["stream"]:
+            return httpx.Response(200, text=_sse([{"type": "response.completed", "response": terminal}]))
+        return httpx.Response(200, json=terminal)
+
+    bodies = _relay(monkeypatch, respond)
+    provider = OpenAICompatibleSearchProvider(
+        "https://relay.example/v1", "dummy", "sol", stream, "responses", tools=["web_search", "x_search"]
+    )
+    assert "A cited answer" in await provider.search("current fact")
+    assert [[tool["type"] for tool in body.get("tools", [])] for body in bodies] == [
+        ["web_search", "x_search"],
+        ["web_search"],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_rejected_x_search_without_another_tool_keeps_actionable_error(monkeypatch):
+    _relay(monkeypatch, lambda body: httpx.Response(400, json={"error": {"message": "Unsupported tool: x_search"}}))
+    provider = OpenAICompatibleSearchProvider("https://relay.example/v1", "dummy", "sol", False, "responses", tools=["x_search"])
+    with pytest.raises(ProviderCallError) as raised:
+        await provider.search("current fact")
+    assert raised.value.error_type == "parameter_error"
+    assert "web_search_preview" in raised.value.error

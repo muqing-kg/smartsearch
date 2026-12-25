@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -39,6 +40,18 @@ STORE_VERSION = 1
 HARD_FAILURE_ERROR_TYPES = frozenset({"auth_error", "config_error"})
 HARD_FAILURE_COOLDOWN_MULTIPLIER = 4.0
 MAX_TRACKED_PROVIDERS = 64
+
+
+def _finite_number(value: Any) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
+def _failure_count(value: Any) -> int:
+    return int(_finite_number(value)) if _finite_number(value) > 0 else 0
 
 
 def provider_fingerprint(*parts: str | None) -> str:
@@ -114,8 +127,8 @@ class ProviderHealthStore:
         """
         now = self._clock()
         return (
-            float(record.get("cooldown_until") or 0.0) > now
-            or float(record.get("last_failure_at") or 0.0) + self.cooldown_seconds > now
+            _finite_number(record.get("cooldown_until")) > now
+            or _finite_number(record.get("last_failure_at")) + self.cooldown_seconds > now
         )
 
     def _save(self, providers: dict[str, dict[str, Any]]) -> None:
@@ -139,7 +152,7 @@ class ProviderHealthStore:
         live = {provider: record for provider, record in providers.items() if self._is_live(record)}
         if len(live) <= MAX_TRACKED_PROVIDERS:
             return live
-        ordered = sorted(live.items(), key=lambda item: float(item[1].get("cooldown_until") or 0.0), reverse=True)
+        ordered = sorted(live.items(), key=lambda item: _finite_number(item[1].get("cooldown_until")), reverse=True)
         return dict(ordered[:MAX_TRACKED_PROVIDERS])
 
     def _status_from_record(self, provider: str, record: dict[str, Any] | None) -> dict[str, Any]:
@@ -153,12 +166,12 @@ class ProviderHealthStore:
                 "cooldown_remaining_seconds": 0.0,
                 "hard_failure": False,
             }
-        remaining = float(record.get("cooldown_until") or 0.0) - self._clock()
+        remaining = _finite_number(record.get("cooldown_until")) - self._clock()
         hard_failure = bool(record.get("hard_failure"))
         return {
             "provider": provider,
             "state": "cooldown" if remaining > 0 else "closed",
-            "consecutive_failures": int(record.get("consecutive_failures") or 0),
+            "consecutive_failures": _failure_count(record.get("consecutive_failures")),
             "error_type": str(record.get("error_type") or ""),
             "error": str(record.get("error") or ""),
             "cooldown_remaining_seconds": round(max(0.0, remaining), 3),
@@ -223,9 +236,9 @@ class ProviderHealthStore:
                 if fingerprint and str(record.get("fingerprint") or "") != fingerprint:
                     record = {}
                 hard_failure = error_type in HARD_FAILURE_ERROR_TYPES
-                failures = int(record.get("consecutive_failures") or 0) + 1
+                failures = _failure_count(record.get("consecutive_failures")) + 1
                 now = self._clock()
-                cooldown_until = float(record.get("cooldown_until") or 0.0)
+                cooldown_until = _finite_number(record.get("cooldown_until"))
                 if hard_failure:
                     cooldown_until = now + self.cooldown_seconds * HARD_FAILURE_COOLDOWN_MULTIPLIER
                 elif failures >= self.failure_threshold:

@@ -574,6 +574,12 @@ enum CommandArgumentBuilder {
             let entries = field.acceptsMultipleValues
                 ? raw.split(whereSeparator: { $0.isNewline }).map(String.init)
                 : [raw]
+            if let flag = field.flags.first, field.nargs == "+" || field.nargs == "*" {
+                let values = entries.filter { !$0.isEmpty }
+                if !values.isEmpty { arguments.append(flag) }
+                arguments += values
+                continue
+            }
             for entry in entries where !entry.isEmpty {
                 if let flag = field.flags.first {
                     arguments += [flag, entry]

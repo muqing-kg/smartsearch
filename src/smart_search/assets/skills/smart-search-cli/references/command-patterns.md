@@ -68,12 +68,14 @@ smart-search --version
 smart-search config path --format json
 smart-search config list --format json
 smart-search config list --format markdown
-smart-search config set XAI_API_KEY "key" --format json
-smart-search config set XAI_MODEL "grok-4-fast" --format json
-smart-search config set XAI_TOOLS "web_search,x_search" --format json
-smart-search config set XAI_REASONING_EFFORT "high" --format json
-smart-search config set XAI_STREAM "true" --format json
-smart-search search "Latest Grok news" --providers xai-responses --stream --format json
+smart-search config set OPENAI_COMPATIBLE_API_URL "https://upstream.example/v1" --format json
+smart-search config set OPENAI_COMPATIBLE_API_KEY "key" --format json
+smart-search config set OPENAI_COMPATIBLE_MODEL "model-id" --format json
+smart-search config set OPENAI_COMPATIBLE_API_MODE "responses" --format json
+smart-search config set OPENAI_COMPATIBLE_TOOLS "web_search" --format json
+smart-search config set OPENAI_COMPATIBLE_REASONING_EFFORT "high" --format json
+smart-search config set OPENAI_COMPATIBLE_STREAM "true" --format json
+smart-search search "Latest news" --providers openai-compatible --stream --format json
 smart-search config set OPENAI_COMPATIBLE_API_URL "https://api.openai.com/v1" --format json
 smart-search config set OPENAI_COMPATIBLE_API_KEY "key" --format json
 smart-search config set OPENAI_COMPATIBLE_MODEL "model-id" --format json

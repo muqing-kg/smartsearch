@@ -1,10 +1,7 @@
 """Environment transitions and trust boundaries; never touch real installations."""
-import asyncio
 import hashlib
-import io
 import json
 import os
-from pathlib import Path
 import sys
 import tarfile
 import zipfile

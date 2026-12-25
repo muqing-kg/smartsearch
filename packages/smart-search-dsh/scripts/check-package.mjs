@@ -46,21 +46,45 @@ const requiredPaths = [
   'README.md',
   'package.json',
   'index.js',
+  'lib/client.js',
   'cordis.patch.yml',
   'src/config.js',
+  'src/manager.js',
   'src/runner.js',
+  'src/tool-catalog.js',
   'src/tools.js',
-  'scripts/check-package.mjs',
-  'scripts/isolated-profile-lifecycle.mjs',
-  'scripts/mock-smart-search.mjs',
-  'scripts/verify-installed-bundle.mjs',
+  'src/web.js',
+  'runtime/smart-search/smart-search.exe',
 ]
 for (const requiredPath of requiredPaths) {
   assert.ok(archivePaths.has(requiredPath), `archive is missing ${requiredPath}`)
 }
+const runtimePaths = [...archivePaths].filter((filePath) => filePath.startsWith('runtime/smart-search/'))
+assert.ok(runtimePaths.length > 1, 'archive must include the complete bundled runtime')
+assert.equal(
+  runtimePaths.some((filePath) => filePath.endsWith('dist-info/METADATA') && filePath.includes('/smart_search-')),
+  true,
+  'bundled runtime is missing Smart Search package metadata',
+)
 assert.equal([...archivePaths].some((filePath) => filePath.startsWith('test/')), false, 'archive must not publish test sources')
+assert.equal([...archivePaths].some((filePath) => filePath.startsWith('scripts/')), false, 'archive must not publish development scripts')
+const ownInstallRecords = [...archivePaths].filter((filePath) =>
+  filePath.startsWith('runtime/smart-search/') && filePath.includes('/smart_search-') && filePath.includes('.dist-info/'))
+for (const recordName of ['direct_url.json', 'RECORD', 'uv_build.json', 'uv_cache.json']) {
+  assert.equal(ownInstallRecords.some((filePath) => filePath.endsWith('/' + recordName)), false,
+    `archive must not publish build-environment metadata: ${recordName}`)
+}
 
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml')
+assert.equal(manifest.exports?.['./client'], './lib/client.js')
+assert.equal(manifest.dsh?.client?.platform, 'web')
+assert.deepEqual(manifest.os, ['win32'])
+assert.deepEqual(manifest.cpu, ['x64'])
+assert.equal(manifest.name, '@muqing-kg/smart-search-dsh')
+assert.deepEqual(manifest.dsh?.client?.inject, [
+  '@deepseek-ai/dsh-client-ui-settings',
+  '@deepseek-ai/dsh-client-locale',
+])
 assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh'], SUPPORTED_DSH_VERSION)
 assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-tools'], SUPPORTED_DSH_VERSION)
 assert.equal(manifest.peerDependenciesMeta?.['@deepseek-ai/dsh']?.optional, true)
@@ -71,6 +95,6 @@ for (const lifecycleScript of ['preinstall', 'install', 'postinstall', 'prepare'
 
 const patch = fs.readFileSync(path.join(packageRoot, 'cordis.patch.yml'), 'utf8')
 assert.match(patch, /id: smart-search-dsh/)
-assert.match(patch, /name: '@konbakuyomu\/smart-search-dsh'/)
+assert.match(patch, /name: '@muqing-kg\/smart-search-dsh'/)
 
 console.log(`Package archive contract passed for ${manifest.name}@${manifest.version}.`)

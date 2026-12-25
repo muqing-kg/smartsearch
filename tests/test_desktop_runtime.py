@@ -25,7 +25,6 @@ from smart_search.config import config
 from smart_search.desktop_backend import Backend, child_environment
 from smart_search import desktop_worker
 from smart_search import service, jev_search
-from smart_search.desktop_catalog import command_catalog
 
 
 @pytest.mark.asyncio
@@ -99,7 +98,8 @@ async def test_cancelled_research_keeps_completed_evidence_in_worker_result(monk
 
 def test_cli_observation_preserves_stdout_exit_and_privacy(tmp_path):
     query = "私密查询-do-not-store"
-    env = dict(os.environ, SMART_SEARCH_CONFIG_DIR=str(tmp_path), SMART_SEARCH_MINIMUM_PROFILE="off")
+    env = dict(os.environ, SMART_SEARCH_CONFIG_DIR=str(tmp_path), SMART_SEARCH_MINIMUM_PROFILE="off",
+               PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     for arguments, exit_code in [(["route", query, "--router-mode", "rules"], 0), (["--help"], 0),
                                  (["config", "path"], 0), (["providers", "status"], 0),
                                  (["ui", "--check"], 0), (["invalid-private-argument"], 2)]:
@@ -204,7 +204,6 @@ def test_phase_completion_preserves_provider_and_model(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,key,model_key", [
-    ("xai-responses", "XAI_API_KEY", "XAI_MODEL"),
     ("openai-compatible", "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_MODEL"),
     ("firecrawl", "FIRECRAWL_API_KEY", None),
 ])
@@ -236,11 +235,11 @@ async def test_provider_worker_records_applicable_model_and_memory_fallback(tmp_
 
 def test_final_activity_uses_primary_metadata_without_corrupting_supplemental_events():
     with activity.observe("search", version="test") as run:
-        activity.progress("main_search", "xai-responses", "grok-test")
+        activity.progress("main_search", "openai-compatible", "relay-test-model")
         activity.progress("extra_sources", "exa")
-        activity.result({"provider": "xai-responses", "model": "grok-test"})
+        activity.result({"provider": "openai-compatible", "model": "relay-test-model"})
     details = activity.ActivityStore().details(run.run_id)
-    assert (details["run"]["provider"], details["run"]["model"]) == ("xai-responses", "grok-test")
+    assert (details["run"]["provider"], details["run"]["model"]) == ("openai-compatible", "relay-test-model")
     extra = next(event for event in details["events"] if event["phase"] == "extra_sources")
     assert (extra["provider"], extra["model"]) == ("exa", "")
 

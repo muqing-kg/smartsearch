@@ -46,8 +46,8 @@ def reject_unmocked_provider_requests(monkeypatch):
 
 
 @pytest.fixture
-def xai_requests(monkeypatch):
-    """Answer xAI Responses requests at the HTTP boundary and record each payload."""
+def relay_requests(monkeypatch):
+    """Answer OpenAI-compatible relay Responses requests at the HTTP boundary and record each payload."""
     requests = []
     original_client = httpx.AsyncClient
     annotation = {"type": "url_citation", "url": "https://example.org/source", "title": "Source"}
@@ -58,7 +58,7 @@ def xai_requests(monkeypatch):
     ]
 
     def handler(request):
-        assert str(request.url) == "https://api.x.ai/v1/responses"
+        assert str(request.url) == "https://relay.example.org/v1/responses"
         payload = json.loads(request.content)
         requests.append(payload)
         if payload["stream"]:
@@ -70,3 +70,7 @@ def xai_requests(monkeypatch):
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler), **kwargs))
     return requests
+
+
+# Existing callers keep the fixture name; requests target the generic relay above.
+xai_requests = relay_requests

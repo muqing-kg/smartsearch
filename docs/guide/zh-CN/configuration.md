@@ -19,8 +19,7 @@
 
 | Provider / 路线 | 用途 | 主要配置项 | 官方文档 | Key / 控制台 |
 | --- | --- | --- | --- | --- |
-| xAI Responses API | 主搜索，走 `web_search,x_search` 工具 | `XAI_API_KEY`、`XAI_API_URL`、`XAI_MODEL`、`XAI_TOOLS`、`XAI_REASONING_EFFORT`、`XAI_STREAM` | [docs.x.ai](https://docs.x.ai/docs) | [xAI API keys](https://console.x.ai/team/default/api-keys) |
-| OpenAI-compatible Chat Completions / Responses | 主搜索，适合 OpenAI 官方或兼容中转；只有 Responses 模式设置了 `OPENAI_COMPATIBLE_TOOLS` 才发送搜索工具 | `OPENAI_COMPATIBLE_API_URL`、`OPENAI_COMPATIBLE_API_KEY`、`OPENAI_COMPATIBLE_MODEL`、`OPENAI_COMPATIBLE_API_MODE`、`OPENAI_COMPATIBLE_TOOLS`、`OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH`、`OPENAI_COMPATIBLE_FALLBACK_MODELS`、`OPENAI_COMPATIBLE_STREAM` | [OpenAI platform docs](https://platform.openai.com/docs) | [OpenAI API keys](https://platform.openai.com/api-keys) 或你的兼容服务商 |
+| OpenAI 兼容接口（OpenAI-compatible） | 唯一模型主搜索渠道，统一接入 OpenAI 官方、中转和第三方兼容服务。默认 Chat Completions，可显式选 Responses；只有 Responses 模式设置了 `OPENAI_COMPATIBLE_TOOLS` 才发送搜索工具 | `OPENAI_COMPATIBLE_API_URL`、`OPENAI_COMPATIBLE_API_KEY`、`OPENAI_COMPATIBLE_MODEL`、`OPENAI_COMPATIBLE_API_MODE`、`OPENAI_COMPATIBLE_TOOLS`、`OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH`、`OPENAI_COMPATIBLE_REASONING_EFFORT`、`OPENAI_COMPATIBLE_FALLBACK_MODELS`、`OPENAI_COMPATIBLE_STREAM`、`OPENAI_COMPATIBLE_ENABLED` | [OpenAI API 文档](https://platform.openai.com/docs) | 用你自己的兼容服务商提供的 Key；OpenAI 官方直连见 [OpenAI API keys](https://platform.openai.com/api-keys) |
 | Exa | 官方文档、API、论文、产品页、可信网页的低噪声发现 | `EXA_API_KEY` | [Exa docs](https://docs.exa.ai/) | [Exa API keys](https://dashboard.exa.ai/api-keys) |
 | Context7 | SDK、库、框架、API 文档兜底。`context7-library` 和 `context7-docs` 不填 key 也能匿名用，限额较低；自动路由需要 `CONTEXT7_API_KEY` | `CONTEXT7_API_KEY`、`CONTEXT7_BASE_URL` | [Context7 docs](https://context7.com/docs) | [Context7](https://context7.com/) |
 | 智谱 Web Search API | 中文、国内、时效、域名过滤类来源发现 | `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_SEARCH_ENGINE` | [智谱联网搜索文档](https://docs.bigmodel.cn/cn/guide/tools/web-search) | [智谱 API keys](https://open.bigmodel.cn/usercenter/apikeys) |
@@ -56,17 +55,16 @@
 
 几个容易混淆的点：
 
-- xAI 官方联网搜索通过 `XAI_*` 走 `/responses`。OpenAI-compatible 中转默认走 `/chat/completions`；只有中转明确支持文档化的 Responses 子集时才设置 `OPENAI_COMPATIBLE_API_MODE=responses`。
-- `chat-completions` 不发送搜索工具；responses 模式也只有设置了 `OPENAI_COMPATIBLE_TOOLS` 才发送。如果模型只能通过 Responses 的 `web_search` 工具联网（例如用 OpenAI 官方 key 的 `gpt-6.1-sol`），设置 `OPENAI_COMPATIBLE_API_MODE=responses` 和 `OPENAI_COMPATIBLE_TOOLS=web_search`；中转站只认旧名时用 `web_search_preview`。工具只随搜索请求发送，不用于抓取、排序和综合。默认不强制调用工具（不发 `tool_choice`），回答也不会因为缺少工具记录被拒；provider attempts 里的 `web_search_verified` 只在看到完成的 `web_search_call` 时为 `true`，`web_search_calls` 列出观察到的调用。设置 `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true` 后请求带 `tool_choice=required`，没有完成的调用就报 `quality_error`；它需要 responses 模式和 `web_search` 工具，否则报 `parameter_error`。中转站对 `tool_choice` 返回 HTTP 400/422 时请保持关闭，开启时这类返回会作为 `parameter_error` 并提示关闭此项。需要 `x_search` 的 Grok 模型请用 `XAI_*`。两种情况都用 `smart-search diagnose openai-compatible` 的“联网搜索能力”检查确认。
+- `OPENAI_COMPATIBLE_API_URL`、`OPENAI_COMPATIBLE_API_KEY`、`OPENAI_COMPATIBLE_MODEL` 配置唯一的模型主搜索渠道 `openai-compatible`。OpenAI 官方、中转和第三方兼容服务均走这一渠道；程序不提供官方默认地址、模型、Key 或工具，Key 由你自己的兼容服务商提供。默认接口模式是 `chat-completions`，走 `/chat/completions`；只有上游明确支持文档化的 Responses 子集时才设置 `OPENAI_COMPATIBLE_API_MODE=responses`。
+- `chat-completions` 不发送搜索工具；Responses 模式也只有在设置了 `OPENAI_COMPATIBLE_TOOLS` 后才发送。可填 `web_search`、`web_search_preview`、`x_search`，仅 Responses 可带工具。如果模型只能通过 Responses 的 `web_search` 工具联网（例如用 OpenAI 官方 Key 的 `gpt-6.1-sol`），设置 `OPENAI_COMPATIBLE_API_MODE=responses` 和 `OPENAI_COMPATIBLE_TOOLS=web_search`；上游只认旧名时用 `web_search_preview`。上游以 HTTP 400 拒绝 `x_search` 且还配置了其他网页搜索工具时，搜索会去掉 `x_search` 重试。联网工具实际能否调用由模型和上游决定，模型自带搜索时把 `OPENAI_COMPATIBLE_TOOLS` 留空。工具只随搜索请求发送，不用于抓取、排序和综合。默认不强制调用工具（不发 `tool_choice`），回答也不会因为缺少工具记录被拒；provider attempts 里的 `web_search_verified` 只在看到完成的 `web_search_call` 时为 `true`，`web_search_calls` 列出观察到的调用。设置 `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true` 后请求带 `tool_choice=required`，没有完成的调用就报 `quality_error`；它需要 Responses 模式且工具包含 `web_search` 或 `web_search_preview`。上游对 `tool_choice` 返回 HTTP 400/422 时请保持关闭。可用 `smart-search diagnose openai-compatible` 的“联网搜索能力”检查确认。
 - `doctor` 对这个通道只测连通性，不调用联网工具。`smart-search diagnose openai-compatible` 会发出可能计费的真实探测请求。`ok` 表示连通性，`web_search_capable` 表示联网探针是否通过，`web_search_source_count` 记录来源数。配置 Responses 搜索工具后，探针需要同时看到带来源的有效回答和已完成的 `web_search_call`。`web_search_verified` 记录是否观察到已完成的调用，未配置工具时为 `null`。没有记录也可能是中转没有转发事件。普通搜索仍沿用原有核验设置。
-- `smart-search search --stream` 和 `smart-search research --stream` 会给 xAI Responses 和 OpenAI-compatible 搜索设置 `stream=true`，包括 Jev 调度的 Grok 搜索；`--no-stream` 关闭本次流式请求。`OPENAI_COMPATIBLE_STREAM=true` 仍只设置 OpenAI-compatible 搜索和 provider 侧 fetch 的默认流式行为。
-- `XAI_STREAM` 默认 `false`，接受 `true`、`1`、`yes` 为真。设为真时所有 xAI Responses 请求都用 `stream=true`，包括 `research` 和 Jev 调度的 Grok 搜索；`--stream` / `--no-stream` 可单次覆盖。xAI 流式失败时直接报错，不会改用 `stream=false` 重试。
-- `XAI_REASONING_EFFORT` 接受 `none`、`low`、`medium`、`high`、`xhigh`，大小写不敏感，保存为小写。能用哪些值取决于模型：`xhigh` 需要 grok-4.6 及以上，`none` 只有 grok-4.3 等可关闭推理的模型支持。可选；设置后在 xAI Responses 请求中发送 reasoning.effort，默认不发送。Jev 调度的 Grok 搜索同样适用。provider attempts 记录实际 `stream` 和 `reasoning_effort`，xAI 的记录还带 `transport`（`stream` 或 `non_stream`）；`doctor` 显示 `XAI_REASONING_EFFORT` 和 `XAI_STREAM`，`model current` 显示 `xai_stream`。`doctor` 和 App 的 xAI 连接测试发送与搜索相同的 `reasoning.effort` 和 `stream`，不带工具，并在测试消息和 `sent` 中列出；HTTP 200 之后流式失败也算测试失败。上游因不支持 reasoning 返回 4xx 时原样报错，不删除字段重发。
+- `OPENAI_COMPATIBLE_STREAM` 默认 `false`。设为真时优先使用流式，适用于主搜索请求和 provider 侧抓取；`chat-completions` 与 `responses` 都支持。遇到超时、网络或协议错误、可重试的 HTTP 状态（`408`、`429`、`500`、`502`、`503`、`504`）、流式解析失败或流式熔断保护开启时，会自动改用 `stream=false` 重试；取消不回退。不可重试的错误（包括参数类 4xx）直接返回，不切换传输方式。`smart-search search --stream` / `--no-stream` 和 `smart-search research --stream` / `--no-stream` 可单次覆盖流式设置。provider attempts 记录 `transport`（`stream` 或 `non_stream`），发生回退时记录 `fallback_from_transport`。
+- `OPENAI_COMPATIBLE_REASONING_EFFORT` 可选，接受 `none`、`low`、`medium`、`high`、`xhigh`，大小写不敏感，保存为小写。设置后在 Responses 请求中作为 `reasoning.effort` 发送，需要 `OPENAI_COMPATIBLE_API_MODE=responses`；默认不发送。具体支持哪些值由模型和上游决定。provider attempts 在配置后记录 `reasoning_effort`，并记录 `transport`（`stream` 或 `non_stream`）。
 - `SMART_SEARCH_TIMEOUT_SECONDS` 是持久化的 `search` 总时限；环境变量覆盖本机配置文件，单次 `search --timeout SECONDS` 覆盖两者，默认 `300` 秒。
 - 主搜索 provider 直接用剩余的共享预算作为读取上限，不再额外套一层固定的 provider 读超时，因此慢推理模型不会在共享 deadline 之前被提前掐断。
 - `OPENAI_COMPATIBLE_FALLBACK_MODELS` 是失败后接力，不是时间片。主模型会使用剩余的共享 main-search 预算；只有硬失败（例如 `model_not_found`、鉴权失败、空结果、不可重试协议错误）才会换兜底模型。`doctor` 和 `diagnose openai-compatible` 会在兜底模型不在 `/models` 里时给出警告。
-- 旧的 `SMART_SEARCH_API_URL`、`SMART_SEARCH_API_KEY`、`SMART_SEARCH_API_MODE`、`SMART_SEARCH_MODEL`、`SMART_SEARCH_XAI_TOOLS` 不再是受支持配置项。请显式使用 `XAI_*` 或 `OPENAI_COMPATIBLE_*`。
-- 不要给 OpenAI-compatible 任一 API mode 强塞 xAI 的 `web_search` / `x_search` 工具或旧 `search_parameters`。
+- 旧 `XAI_*` 名称仅作迁移输入：已有配置文件中的 `XAI_API_URL`、`XAI_API_KEY`、`XAI_MODEL`、`XAI_TOOLS`、`XAI_REASONING_EFFORT`、`XAI_STREAM`、`XAI_ENABLED` 在读取时映射到对应的 `OPENAI_COMPATIBLE_*` 键，`setup` 的历史隐藏 xAI 参数也仅作为迁移输入接受。旧 xAI 配置或这些隐藏参数迁入统一渠道时，如果没有显式指定接口模式，协议模式保留为 `responses`；显式设置的 `OPENAI_COMPATIBLE_API_MODE` 优先。运行时只按规范的 `OPENAI_COMPATIBLE_*` 名称读取环境变量，不识别 `XAI_*` 环境变量。旧的 `SMART_SEARCH_API_URL`、`SMART_SEARCH_API_KEY`、`SMART_SEARCH_API_MODE`、`SMART_SEARCH_MODEL`、`SMART_SEARCH_XAI_TOOLS` 不是受支持配置项。
+- Responses 工具只通过 `OPENAI_COMPATIBLE_TOOLS` 发送；其他 API 模式和旧 `search_parameters` 载荷都不携带这些工具。
 - Responses mode 支持官方 `model` + `instructions`/`input` 请求子集、异构 `output` 文本部分、URL citation annotation 和 typed terminal stream event；这不等于所有标称 "OpenAI-compatible" 的中转都实现了 `/responses`。在依赖某个具名中转前，先用两种 stream 设置运行 `diagnose openai-compatible` 验收。
 - `zhipu-search` 对应的是智谱 Web Search API，不是 Chat Completions `tools=[web_search]`，不是 Search Agent，也不是 MCP Server。
 - 智谱 Coding Plan 是单独的 Remote MCP 路线：`web_search_prime` 对应 `web_search`，`webReader` 对应 `web_fetch`，zread 工具对应显式仓库/文档发现命令。它不会混进现有 `/paas/v4/web_search` 智谱 REST provider。
@@ -85,8 +83,6 @@
 
 ```powershell
 smart-search setup --non-interactive `
-  --xai-api-key "your-xai-key" `
-  --xai-model "grok-4-fast" `
   --openai-compatible-api-url "https://api.openai.com/v1" `
   --openai-compatible-api-key "your-openai-or-relay-key" `
   --openai-compatible-model "gpt-4.1" `
@@ -153,19 +149,16 @@ smart-search sciverse-relations "unique-id-from-search" --relation CITATIONS --p
 
 | 变量 | 用途 |
 | --- | --- |
-| `XAI_API_KEY` | xAI Responses provider key |
-| `XAI_API_URL` | xAI API 地址，默认 `https://api.x.ai/v1` |
-| `XAI_MODEL` | xAI 模型名 |
-| `XAI_TOOLS` | xAI Responses 工具列表，通常 `web_search,x_search` |
-| `XAI_REASONING_EFFORT` | 可选；设置后在 xAI Responses 请求中发送 reasoning.effort，默认不发送。 |
-| `XAI_STREAM` | 可选；设为 `true` 时所有 xAI Responses 请求（含 research）使用 stream=true，默认 `false`。 |
-| `OPENAI_COMPATIBLE_API_URL` | OpenAI-compatible `/v1` base URL |
-| `OPENAI_COMPATIBLE_API_KEY` | OpenAI-compatible key |
-| `OPENAI_COMPATIBLE_MODEL` | 兼容模型名 |
-| `OPENAI_COMPATIBLE_API_MODE` | `chat-completions` 或 `responses`，默认 `chat-completions` |
-| `OPENAI_COMPATIBLE_TOOLS` | 可选；`web_search` 或 `web_search_preview`，默认空。只在 `OPENAI_COMPATIBLE_API_MODE=responses` 时可用，只随搜索请求发送 |
-| `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH` | 可选，默认 `false`。设为 `true` 时搜索请求带 `tool_choice=required`，没有完成的 `web_search_call` 就报 `quality_error`；需要 responses 模式和 `web_search` 工具 |
-| `OPENAI_COMPATIBLE_STREAM` | OpenAI-compatible 中转兼容开关，接受 `true/1/yes`，默认 `false` |
+| `OPENAI_COMPATIBLE_API_URL` | OpenAI 兼容接口地址，OpenAI 官方、中转或第三方均填这里；没有官方默认地址 |
+| `OPENAI_COMPATIBLE_API_KEY` | OpenAI 兼容接口 Key，由你的服务商提供 |
+| `OPENAI_COMPATIBLE_MODEL` | 兼容模型名；没有官方默认模型 |
+| `OPENAI_COMPATIBLE_API_MODE` | `chat-completions`（默认）或 `responses` |
+| `OPENAI_COMPATIBLE_TOOLS` | 可选，默认空。可填 `web_search`、`web_search_preview`、`x_search`；只在 Responses 模式可用，只随搜索请求发送。上游以 HTTP 400 拒绝 `x_search` 且还配了其他网页搜索工具时，去掉它重试 |
+| `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH` | 可选，默认 `false`。设为 `true` 时搜索请求带 `tool_choice=required`，没有完成的 `web_search_call` 就报 `quality_error`；需要 Responses 模式和 `web_search` 或 `web_search_preview` 工具 |
+| `OPENAI_COMPATIBLE_REASONING_EFFORT` | 可选，默认空。接受 `none`、`low`、`medium`、`high`、`xhigh`，仅 Responses 模式；实际支持范围由模型和上游决定 |
+| `OPENAI_COMPATIBLE_FALLBACK_MODELS` | 可选，逗号分隔的备用模型，主模型硬失败后按顺序尝试 |
+| `OPENAI_COMPATIBLE_STREAM` | 可选，默认 `false`。设为真时优先流式；超时、网络、部分可重试服务端错误、解析失败或流式熔断保护开启时自动改用非流式重试，取消不回退 |
+| `OPENAI_COMPATIBLE_ENABLED` | 可选，默认 `true`；设为 `false` 时保留配置但不再请求该渠道 |
 | `SMART_SEARCH_TIMEOUT_SECONDS` | `search` 总时限，默认 `300`；环境变量覆盖配置文件，`search --timeout` 单次覆盖 |
 | `SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS` | 可选 provider 失败冷却时长（秒），默认 `900`，`0` 关闭 |
 | `SMART_SEARCH_PROVIDER_FAILURE_THRESHOLD` | 进入冷却前的连续软失败次数，默认 `2` |

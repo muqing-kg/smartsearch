@@ -8,7 +8,8 @@ Generated from the current command parser. See the [CLI guide](cli.md) for examp
 
 ```text
 usage: smart-search [-h] [--lang {auto,zh,en}] [-v]
-                    {agent-guide,search,s,route,rt,route-calibrate,route-cal,rcal,fetch,f,map,m,exa-search,exa,x,exa-similar,xs,zhipu-search,z,zp,zhipu-mcp-search,zmcp-search,zhipu-mcp-reader,zmcp-reader,zhipu-mcp-search-doc,zmcp-doc,zhipu-mcp-repo-structure,zmcp-tree,zhipu-mcp-read-file,zmcp-file,anysearch-domains,as-domains,anysearch-search,as-search,as,anysearch-extract,as-extract,anysearch-batch,as-batch,sciverse-catalog,sv-catalog,sciverse-search,sv-search,sv,sciverse-semantic,sv-semantic,sciverse-read,sv-read,sciverse-relations,sv-relations,context7-library,c7,ctx7,context7-docs,c7d,c7docs,ctx7-docs,deep,dr,research,rs,smoke,sm,doctor,d,diagnose,diag,model,mdl,skills,skill,providers,prov,ui,web,setup,init,config,cfg,regression,reg} ...
+                    {agent-guide,search,s,route,rt,route-calibrate,route-cal,rcal,fetch,f,map,m,exa-search,exa,x,exa-similar,xs,zhipu-search,z,zp,zhipu-mcp-search,zmcp-search,zhipu-mcp-reader,zmcp-reader,zhipu-mcp-search-doc,zmcp-doc,zhipu-mcp-repo-structure,zmcp-tree,zhipu-mcp-read-file,zmcp-file,anysearch-domains,as-domains,anysearch-search,as-search,as,anysearch-extract,as-extract,anysearch-batch,as-batch,sciverse-catalog,sv-catalog,sciverse-search,sv-search,sv,sciverse-semantic,sv-semantic,sciverse-read,sv-read,sciverse-relations,sv-relations,context7-library,c7,ctx7,context7-docs,c7d,c7docs,ctx7-docs,deep,dr,research,rs,smoke,sm,doctor,d,diagnose,diag,model,mdl,skills,skill,providers,prov,ui,web,setup,init,config,cfg,regression,reg}
+                    ...
 
 Smart Search CLI for AI-agent web research.
 
@@ -76,7 +77,7 @@ positional arguments:
     doctor (d)          Show masked configuration and connection checks.
     diagnose (diag)     Run focused troubleshooting checks for a provider.
     model (mdl)         Inspect explicit provider models; use config set
-                        XAI_MODEL or OPENAI_COMPATIBLE_MODEL to change them.
+                        OPENAI_COMPATIBLE_MODEL to change the main model.
     skills (skill)      Inspect or update installed smart-search-cli skills.
     providers (prov)    Inspect or clear the persisted failure cooldown for
                         optional providers.
@@ -134,10 +135,8 @@ options:
   --validation {fast,balanced,strict}
   --fallback {auto,off}
   --providers PROVIDERS
-  --stream              Use stream=true for xAI Responses or OpenAI-compatible
-                        main search.
-  --no-stream           Force stream=false for xAI Responses or OpenAI-
-                        compatible main search.
+  --stream              Use stream=true for OpenAI-compatible main search.
+  --no-stream           Force stream=false for OpenAI-compatible main search.
   --timeout SECONDS     Total search budget in seconds; overrides
                         SMART_SEARCH_TIMEOUT_SECONDS.
   --format {json,markdown,content}
@@ -844,10 +843,8 @@ options:
   --budget {quick,standard,deep}
   --evidence-dir EVIDENCE_DIR
   --fallback {auto,off}
-  --stream              Use stream=true for xAI Responses or OpenAI-compatible
-                        main search.
-  --no-stream           Force stream=false for xAI Responses or OpenAI-
-                        compatible main search.
+  --stream              Use stream=true for OpenAI-compatible main search.
+  --no-stream           Force stream=false for OpenAI-compatible main search.
   --format {json,markdown,content}
   --output OUTPUT       Write rendered output to a file.
 ```
@@ -859,9 +856,9 @@ Parser defaults: `--budget` = `deep`; `--evidence-dir` = ``; `--fallback` = `aut
 Aliases: `sm`
 
 ```text
-usage: smart-search smoke [-h] [--lang {auto,zh,en}] [--mode {mock,live} |
-                          --mock | --live] [--format {json,markdown,content}]
-                          [--output OUTPUT]
+usage: smart-search smoke [-h] [--lang {auto,zh,en}]
+                          [--mode {mock,live} | --mock | --live]
+                          [--format {json,markdown,content}] [--output OUTPUT]
 
 options:
   -h, --help            show this help message and exit
@@ -1155,10 +1152,9 @@ usage: smart-search providers test [-h] [--lang {auto,zh,en}]
 
 positional arguments:
   providers             Provider ids to check, e.g. exa zhipu. Known:
-                        anysearch, context7, deepseek, exa, firecrawl, jina,
-                        openai-compatible, sciverse, specstream, tavily,
-                        tinyfish, xai-responses, yuanbao, zhipu, zhipu-mcp,
-                        zhipu-mcp-reader.
+                        anysearch, context7, deepseek, exa, firecrawl, jev,
+                        jina, openai-compatible, sciverse, specstream, tavily,
+                        tinyfish, yuanbao, zhipu, zhipu-mcp, zhipu-mcp-reader.
 
 options:
   -h, --help            show this help message and exit
@@ -1205,10 +1201,6 @@ usage: smart-search setup [-h] [--lang {auto,zh,en}] [--non-interactive]
                           [--advanced] [--skip-skills]
                           [--install-skills INSTALL_SKILLS]
                           [--skills-root SKILLS_ROOT]
-                          [--xai-api-url XAI_API_URL]
-                          [--xai-api-key XAI_API_KEY] [--xai-model XAI_MODEL]
-                          [--xai-tools-explicit XAI_TOOLS_EXPLICIT]
-                          [--xai-stream XAI_STREAM]
                           [--openai-compatible-api-url OPENAI_COMPATIBLE_API_URL]
                           [--openai-compatible-api-key OPENAI_COMPATIBLE_API_KEY]
                           [--openai-compatible-model OPENAI_COMPATIBLE_MODEL]
@@ -1216,6 +1208,7 @@ usage: smart-search setup [-h] [--lang {auto,zh,en}] [--non-interactive]
                           [--openai-compatible-api-mode OPENAI_COMPATIBLE_API_MODE]
                           [--openai-compatible-tools OPENAI_COMPATIBLE_TOOLS]
                           [--openai-compatible-require-web-search OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH]
+                          [--openai-compatible-reasoning-effort OPENAI_COMPATIBLE_REASONING_EFFORT]
                           [--openai-compatible-stream OPENAI_COMPATIBLE_STREAM]
                           [--jev-synthesis-api-url JEV_SYNTHESIS_API_URL]
                           [--jev-synthesis-api-key JEV_SYNTHESIS_API_KEY]
@@ -1278,16 +1271,6 @@ options:
                         Advanced synthetic home-directory override for
                         portable or test installs; defaults to the current
                         user's home directory.
-  --xai-api-url XAI_API_URL
-                        Save XAI_API_URL.
-  --xai-api-key XAI_API_KEY
-                        Save XAI_API_KEY.
-  --xai-model XAI_MODEL
-                        Save XAI_MODEL.
-  --xai-tools-explicit XAI_TOOLS_EXPLICIT
-                        Save XAI_TOOLS.
-  --xai-stream XAI_STREAM
-                        Save XAI_STREAM.
   --openai-compatible-api-url OPENAI_COMPATIBLE_API_URL
                         Save OPENAI_COMPATIBLE_API_URL.
   --openai-compatible-api-key OPENAI_COMPATIBLE_API_KEY
@@ -1300,13 +1283,17 @@ options:
                         Save OPENAI_COMPATIBLE_API_MODE (chat-completions or
                         responses).
   --openai-compatible-tools OPENAI_COMPATIBLE_TOOLS
-                        Save OPENAI_COMPATIBLE_TOOLS (web_search or
-                        web_search_preview; needs --openai-compatible-api-mode
-                        responses).
+                        Save OPENAI_COMPATIBLE_TOOLS (web_search,
+                        web_search_preview, or x_search; needs --openai-
+                        compatible-api-mode responses).
   --openai-compatible-require-web-search OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH
                         Save OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH (true or
                         false; true forces tool_choice=required and needs
                         --openai-compatible-tools web_search).
+  --openai-compatible-reasoning-effort OPENAI_COMPATIBLE_REASONING_EFFORT
+                        Save OPENAI_COMPATIBLE_REASONING_EFFORT (none, low,
+                        medium, high, or xhigh; needs --openai-compatible-api-
+                        mode responses).
   --openai-compatible-stream OPENAI_COMPATIBLE_STREAM
                         Save OPENAI_COMPATIBLE_STREAM.
   --jev-synthesis-api-url JEV_SYNTHESIS_API_URL
@@ -1325,9 +1312,9 @@ options:
                         Save SMART_SEARCH_MINIMUM_PROFILE.
   --intent-router INTENT_ROUTER
                         Save SMART_SEARCH_INTENT_ROUTER.
-  --search-timeout, --search-timeout-seconds SEARCH_TIMEOUT
+  --search-timeout SEARCH_TIMEOUT, --search-timeout-seconds SEARCH_TIMEOUT
                         Save SMART_SEARCH_TIMEOUT_SECONDS.
-  --provider-cooldown, --provider-cooldown-seconds PROVIDER_COOLDOWN
+  --provider-cooldown PROVIDER_COOLDOWN, --provider-cooldown-seconds PROVIDER_COOLDOWN
                         Save SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS; 0
                         disables the optional-provider failure cooldown.
   --provider-failure-threshold PROVIDER_FAILURE_THRESHOLD
@@ -1404,7 +1391,7 @@ options:
   --output OUTPUT       Write rendered output to a file.
 ```
 
-Parser defaults: `--non-interactive` = `False`; `--advanced` = `False`; `--skip-skills` = `False`; `--install-skills` = ``; `--skills-root` = ``; `--xai-api-url` = ``; `--xai-api-key` = ``; `--xai-model` = ``; `--xai-tools-explicit` = ``; `--xai-stream` = ``; `--openai-compatible-api-url` = ``; `--openai-compatible-api-key` = ``; `--openai-compatible-model` = ``; `--openai-compatible-fallback-models` = ``; `--openai-compatible-api-mode` = ``; `--openai-compatible-tools` = ``; `--openai-compatible-require-web-search` = ``; `--openai-compatible-stream` = ``; `--jev-synthesis-api-url` = ``; `--jev-synthesis-api-key` = ``; `--jev-synthesis-model` = ``; `--jev-synthesis-api-mode` = ``; `--validation-level` = ``; `--fallback-mode` = ``; `--minimum-profile` = ``; `--intent-router` = ``; `--search-timeout / --search-timeout-seconds` = ``; `--provider-cooldown / --provider-cooldown-seconds` = ``; `--provider-failure-threshold` = ``; `--exa-key` = ``; `--context7-key` = ``; `--zhipu-key` = ``; `--zhipu-api-url` = ``; `--zhipu-search-engine` = ``; `--zhipu-mcp-key` = ``; `--zhipu-mcp-search-api-url` = ``; `--zhipu-mcp-reader-api-url` = ``; `--zhipu-mcp-zread-api-url` = ``; `--zhipu-mcp-timeout` = ``; `--jina-key` = ``; `--jina-reader-api-url` = ``; `--jina-respond-with` = ``; `--jina-timeout` = ``; `--tavily-api-url` = ``; `--tavily-key` = ``; `--firecrawl-api-url` = ``; `--firecrawl-key` = ``; `--tinyfish-key` = ``; `--tinyfish-search-api-url` = ``; `--tinyfish-fetch-api-url` = ``; `--tinyfish-timeout` = ``; `--yuanbao-secret-id` = ``; `--yuanbao-secret-key` = ``; `--yuanbao-api-url` = ``; `--yuanbao-timeout` = ``; `--deepseek-key` = ``; `--deepseek-api-url` = ``; `--deepseek-timeout` = ``; `--anysearch-api-url` = ``; `--anysearch-key` = ``; `--anysearch-timeout` = ``; `--sciverse-api-url` = ``; `--sciverse-token` = ``; `--sciverse-timeout` = ``; `--format` = `json`; `--output` = ``.
+Parser defaults: `--non-interactive` = `False`; `--advanced` = `False`; `--skip-skills` = `False`; `--install-skills` = ``; `--skills-root` = ``; `--openai-compatible-api-url` = ``; `--openai-compatible-api-key` = ``; `--openai-compatible-model` = ``; `--openai-compatible-fallback-models` = ``; `--openai-compatible-api-mode` = ``; `--openai-compatible-tools` = ``; `--openai-compatible-require-web-search` = ``; `--openai-compatible-reasoning-effort` = ``; `--openai-compatible-stream` = ``; `--jev-synthesis-api-url` = ``; `--jev-synthesis-api-key` = ``; `--jev-synthesis-model` = ``; `--jev-synthesis-api-mode` = ``; `--validation-level` = ``; `--fallback-mode` = ``; `--minimum-profile` = ``; `--intent-router` = ``; `--search-timeout / --search-timeout-seconds` = ``; `--provider-cooldown / --provider-cooldown-seconds` = ``; `--provider-failure-threshold` = ``; `--exa-key` = ``; `--context7-key` = ``; `--zhipu-key` = ``; `--zhipu-api-url` = ``; `--zhipu-search-engine` = ``; `--zhipu-mcp-key` = ``; `--zhipu-mcp-search-api-url` = ``; `--zhipu-mcp-reader-api-url` = ``; `--zhipu-mcp-zread-api-url` = ``; `--zhipu-mcp-timeout` = ``; `--jina-key` = ``; `--jina-reader-api-url` = ``; `--jina-respond-with` = ``; `--jina-timeout` = ``; `--tavily-api-url` = ``; `--tavily-key` = ``; `--firecrawl-api-url` = ``; `--firecrawl-key` = ``; `--tinyfish-key` = ``; `--tinyfish-search-api-url` = ``; `--tinyfish-fetch-api-url` = ``; `--tinyfish-timeout` = ``; `--yuanbao-secret-id` = ``; `--yuanbao-secret-key` = ``; `--yuanbao-api-url` = ``; `--yuanbao-timeout` = ``; `--deepseek-key` = ``; `--deepseek-api-url` = ``; `--deepseek-timeout` = ``; `--anysearch-api-url` = ``; `--anysearch-key` = ``; `--anysearch-timeout` = ``; `--sciverse-api-url` = ``; `--sciverse-token` = ``; `--sciverse-timeout` = ``; `--format` = `json`; `--output` = ``.
 
 ## `smart-search config`
 

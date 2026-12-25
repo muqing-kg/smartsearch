@@ -22,23 +22,40 @@ function toolByName(tools, name) {
   return tool
 }
 
-test('registers all ten tools in the correct order', () => {
+test('registers every catalog tool in order and disposes them in reverse', () => {
   const registered = []
-  registerSmartSearchTools({ tools: { register: (tool) => registered.push(tool) } }, config(), (definition) => definition)
+  const disposed = []
+  const dispose = registerSmartSearchTools({
+    tools: {
+      register: (tool) => {
+        registered.push(tool)
+        return () => disposed.push(tool.name)
+      }
+    }
+  }, config(), (definition) => definition)
 
   assert.deepEqual(registered.map((tool) => tool.name), SMART_SEARCH_TOOL_NAMES)
+  assert.equal(registered.length, 26)
   for (const tool of registered) {
-    assert.equal(tool.timeoutMs, 3_000)
-    assert.equal(tool.output.schema.oneOf.length, 2)
+    assert.equal(tool.parameters.type, undefined)
+    assert.equal(tool.parameters.output, undefined)
+    assert.equal(tool.output.schema.type, 'json')
+    assert.equal(typeof tool.output.render, 'function')
   }
+  dispose()
+  assert.deepEqual(disposed, [...SMART_SEARCH_TOOL_NAMES].reverse())
 })
 
-test('default tool budget preserves the Smart Search 180-second search budget', () => {
-  const tools = createSmartSearchTools({}, (definition) => definition)
-
-  for (const tool of tools) {
-    assert.equal(tool.timeoutMs, 181_000)
+test('tools use the default 181-second search budget unless configured', async () => {
+  let captured
+  const runner = async (request) => {
+    captured = request.config
+    return { ok: true, command: request.command, result: { ok: true } }
   }
+  const tools = createSmartSearchTools({}, (definition) => definition, runner)
+  const result = await tools[0].execute({ query: 'budget check' }, {})
+  assert.equal(result.ok, true)
+  assert.equal(captured.timeoutMs, 181_000)
 })
 
 test('search validates empty input before spawning the CLI', async () => {

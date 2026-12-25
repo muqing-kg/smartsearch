@@ -1,4 +1,15 @@
-export const SUPPORTED_DSH_VERSION = '0.1.1-rc.2'
+import path from 'node:path'
+import os from 'node:os'
+import { fileURLToPath } from 'node:url'
+
+export const SUPPORTED_DSH_VERSION = '0.3.0-rc.4'
+export const BUNDLED_EXECUTABLE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'runtime',
+  'smart-search',
+  'smart-search.exe',
+)
 // Leave the CLI its full 180-second default search budget plus one second to
 // serialize the structured JSON result before the DSH tool deadline fires.
 export const DEFAULT_TIMEOUT_MS = 181_000
@@ -10,7 +21,7 @@ export const MIN_OUTPUT_BYTES = 4_096
 export const MAX_OUTPUT_BYTES = 1_048_576
 export const MAX_EXECUTABLE_ARGS = 16
 
-const CONFIG_KEYS = new Set(['executable', 'executableArgs', 'timeoutMs', 'maxOutputBytes'])
+const CONFIG_KEYS = new Set(['executable', 'executableArgs', 'configDir', 'timeoutMs', 'maxOutputBytes'])
 
 function assertPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -27,7 +38,7 @@ function resolvePositiveInteger(value, fallback, name, minimum, maximum) {
 }
 
 function resolveExecutable(value) {
-  const resolved = value === undefined ? 'smart-search' : value
+  const resolved = value === undefined ? BUNDLED_EXECUTABLE : value
   if (typeof resolved !== 'string' || !resolved.trim() || resolved.includes('\0')) {
     throw new TypeError('smart-search-dsh: executable must be a non-empty string without NUL bytes')
   }
@@ -47,6 +58,17 @@ function resolveExecutableArgs(value) {
   })
 }
 
+export function resolveConfigDir(value, env = process.env) {
+  const configured = [value, env.DSH_SMART_SEARCH_HOME].find(candidate =>
+    typeof candidate === 'string' && candidate.trim(),
+  )
+  const resolved = configured?.trim() || path.join(os.homedir(), '.dsh', 'smart-search')
+  if (resolved.includes('\0')) {
+    throw new TypeError('smart-search-dsh: configDir must not contain NUL bytes')
+  }
+  return path.resolve(resolved)
+}
+
 export function normalizeConfig(input = {}) {
   assertPlainObject(input)
   for (const key of Object.keys(input)) {
@@ -58,6 +80,7 @@ export function normalizeConfig(input = {}) {
   return Object.freeze({
     executable: resolveExecutable(input.executable),
     executableArgs: Object.freeze(resolveExecutableArgs(input.executableArgs)),
+    configDir: resolveConfigDir(input.configDir),
     timeoutMs: resolvePositiveInteger(input.timeoutMs, DEFAULT_TIMEOUT_MS, 'timeoutMs', MIN_TIMEOUT_MS, MAX_TIMEOUT_MS),
     maxOutputBytes: resolvePositiveInteger(
       input.maxOutputBytes,

@@ -8,21 +8,15 @@
 
 | 配置键 | 用途及条件 | 类型 / 取值 | 默认值 |
 | --- | --- | --- | --- |
-| `XAI_API_KEY` | 用 xAI 做主搜索时填这个。和下面的 OpenAI 兼容接口二选一即可。 | `secret` | 未设置 |
-| `XAI_API_URL` | 用官方地址就别动。走代理或中转时才改。 | `url` | `https://api.x.ai/v1` |
-| `XAI_MODEL` | 留空用默认模型。 | `text` | `grok-4-fast` |
-| `XAI_TOOLS` | 逗号分隔。可选 web_search 和 x_search。 | `web_search, x_search` | `web_search,x_search` |
-| `XAI_REASONING_EFFORT` | 允许值 none / low / medium / high / xhigh，取决于模型（例如 xhigh 需要 grok-4.6 及以上，none 只有 grok-4.3 等可关闭推理的模型支持）；留空表示不发送 reasoning.effort。 | `text` | 未设置 |
-| `XAI_STREAM` | 开启后普通搜索和深入搜索的 xAI 请求都用 stream=true；命令行 --stream / --no-stream 可单次覆盖。流式失败不会改用非流式重试。 | `bool` | `false` |
 | `OPENAI_COMPATIBLE_API_URL` | 任何兼容 OpenAI 协议的服务都行。要和下面的 key 一起填才算配好。 | `url` | 未设置 |
 | `OPENAI_COMPATIBLE_API_KEY` | 下面的链接是 OpenAI 官方的。用中转或第三方服务的话，key 去对应服务商那里拿。 | `secret` | 未设置 |
 | `OPENAI_COMPATIBLE_MODEL` | 按服务商文档填，例如 gpt-4o、deepseek-chat。 | `text` | 未设置 |
 | `OPENAI_COMPATIBLE_FALLBACK_MODELS` | 逗号分隔。主模型不可用时按顺序往下试。 | `csv` | 未设置 |
-| `OPENAI_COMPATIBLE_API_MODE` | 大多数服务用 chat-completions。要让 gpt-6.1-sol 这类只在 Responses 里联网的模型搜索，选 responses，再在下面的联网工具填 web_search。 | `chat-completions, responses` | `chat-completions` |
-| `OPENAI_COMPATIBLE_TOOLS` | 留空表示不发送工具。只在接口模式为 responses 时可用，只随搜索请求发送。用 OpenAI 官方 key 跑 gpt-6.1-sol 这类模型要联网，填 web_search；中转站只认旧名时填 web_search_preview；模型自带搜索（如 gpt-5-search-api）保持留空。 | `csv` | 未设置 |
+| `OPENAI_COMPATIBLE_API_MODE` | 大多数服务用 chat-completions。要让 gpt-6.1-sol 这类只在 Responses 里联网的模型搜索，选 responses，再在下面的联网工具填 web_search；上游只认旧名时填 web_search_preview。 | `chat-completions, responses` | `chat-completions` |
+| `OPENAI_COMPATIBLE_TOOLS` | 留空表示不发送工具。只在接口模式为 responses 时可用，只随搜索请求发送。可按上游支持情况填 web_search、web_search_preview 或 x_search，多个用英文逗号分隔；若上游拒绝 x_search 且还配置了网页搜索工具，会自动去掉 x_search 重试。联网工具实际能否调用由模型和中转站决定，模型自带搜索时保持留空。 | `csv` | 未设置 |
 | `OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH` | 默认关闭：搜索请求带上联网工具但不强制调用，回答照常接受，尝试记录里的 web_search_verified 标出是否看到了完成的 web_search 调用。开启后请求加 tool_choice=required，没有完成的调用就报 quality_error。需要接口模式为 responses 且联网工具填了 web_search 或 web_search_preview；中转站不接受 tool_choice 时会返回 400/422，请保持关闭。 | `bool` | `false` |
-| `OPENAI_COMPATIBLE_STREAM` | 部分服务只在流式下才肯长时间思考。 | `bool` | `false` |
-| `XAI_ENABLED` | 禁用后保留配置，不再发起请求。保存更改后生效。 | `bool` | `true` |
+| `OPENAI_COMPATIBLE_REASONING_EFFORT` | 可选 none、low、medium、high 或 xhigh，实际支持范围由模型和上游决定；留空表示不发送。设置后需要接口模式为 responses。 | `text` | 未设置 |
+| `OPENAI_COMPATIBLE_STREAM` | 开启后主搜索请求优先使用流式返回；聊天与 Responses 模式都支持。遇到超时、网络错误、部分服务端错误、流式响应解析失败或流式保护开启时，会自动改用非流式重试；取消请求不回退。 | `bool` | `false` |
 | `OPENAI_COMPATIBLE_ENABLED` | 禁用后保留配置，不再发起请求。保存更改后生效。 | `bool` | `true` |
 
 ## 数据源

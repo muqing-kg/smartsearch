@@ -87,13 +87,16 @@ def test_enum_choices_track_the_config_layer(key, allowed_attr):
     assert set(FIELDS_BY_KEY[key].choices) == expected
 
 
-def test_xai_reasoning_effort_is_optional_text():
-    field = FIELDS_BY_KEY["XAI_REASONING_EFFORT"]
+def test_openai_compatible_reasoning_effort_is_optional_text():
+    field = FIELDS_BY_KEY["OPENAI_COMPATIBLE_REASONING_EFFORT"]
     assert field.kind == "text"
     assert field.choices == ()
     assert field.default == ""
-    assert "none / low / medium / high / xhigh" in field.help_zh
-    assert "none / low / medium / high / xhigh" in field.help_en
+    for effort in ("none", "low", "medium", "high", "xhigh"):
+        assert effort in field.help_zh
+        assert effort in field.help_en
+    assert "留空" in field.help_zh
+    assert "leave empty" in field.help_en.lower()
 
 
 def test_openai_compatible_tools_is_a_free_text_field():
@@ -101,14 +104,16 @@ def test_openai_compatible_tools_is_a_free_text_field():
     assert field.kind == "csv"
     assert field.choices == ()  # a dropdown here can neither show "empty" nor save web_search in the Windows App
     assert field.default == ""
-    assert field.placeholder == "web_search"
+    assert field.placeholder == "web_search,x_search"
     for text in (field.help_zh, field.help_en):
         assert "web_search" in text and "web_search_preview" in text
     assert "留空" in field.help_zh and "empty" in field.help_en.lower()
 
 
-# Multi-value setting whose default is two choices at once; the Windows App already preselects its first choice.
-CHOICE_DEFAULT_EXCEPTIONS = {"XAI_TOOLS"}
+def test_api_mode_help_names_both_web_search_tool_versions():
+    field = FIELDS_BY_KEY["OPENAI_COMPATIBLE_API_MODE"]
+    for text in (field.help_zh, field.help_en):
+        assert "web_search" in text and "web_search_preview" in text
 
 
 def test_fields_with_choices_default_to_one_of_them():
@@ -117,7 +122,7 @@ def test_fields_with_choices_default_to_one_of_them():
     # that is not set and picking that value saves nothing. Such a field must be a text field instead.
     offenders = sorted(
         item.key for item in CONFIG_FIELDS
-        if item.choices and item.default not in item.choices and item.key not in CHOICE_DEFAULT_EXCEPTIONS
+        if item.choices and item.default not in item.choices
     )
     assert not offenders, f"{offenders}: default is not one of the choices; drop `choices` and use a text field"
 
@@ -128,9 +133,9 @@ def test_yuanbao_fields_form_a_web_search_provider_card():
     assert [field.kind for field in fields] == ["secret", "secret", "url", "float"]
 
 
-def test_xai_stream_is_an_advanced_xai_toggle():
-    field = FIELDS_BY_KEY["XAI_STREAM"]
-    assert (field.kind, field.tier, field.provider, field.default) == ("bool", "advanced", "xai-responses", "false")
+def test_openai_compatible_stream_is_an_advanced_toggle():
+    field = FIELDS_BY_KEY["OPENAI_COMPATIBLE_STREAM"]
+    assert (field.kind, field.tier, field.provider, field.default) == ("bool", "advanced", "openai-compatible", "false")
 
 
 def test_provider_ids_are_real():
@@ -148,15 +153,22 @@ def test_capabilities_are_real():
 
 def test_every_testable_provider_has_at_least_one_field():
     described = {item.provider for item in CONFIG_FIELDS if item.provider}
+    # Jev is configured on the routing page, so its fields intentionally have no provider-card ID.
+    routing_only = {"jev": "TYPESAFE_"}
     for provider in service.PROBE_KIND:
-        assert provider in described, f"{provider} can be tested but has no field to configure it"
+        if provider in routing_only:
+            prefix = routing_only[provider]
+            assert any(item.section == "routing" and item.key.startswith(prefix) for item in CONFIG_FIELDS), (
+                f"{provider} can be tested but has no routing field to configure it"
+            )
+        else:
+            assert provider in described, f"{provider} can be tested but has no field to configure it"
 
 
 @pytest.mark.parametrize(
     "key,constant",
     [
-        ("XAI_MODEL", "_DEFAULT_MODEL"),
-        ("XAI_TOOLS", "_DEFAULT_XAI_TOOLS"),
+        ("OPENAI_COMPATIBLE_MODEL", "_DEFAULT_MODEL"),
         ("OPENAI_COMPATIBLE_API_MODE", "_DEFAULT_OPENAI_COMPATIBLE_API_MODE"),
         ("SMART_SEARCH_VALIDATION_LEVEL", "_DEFAULT_VALIDATION_LEVEL"),
         ("SMART_SEARCH_FALLBACK_MODE", "_DEFAULT_FALLBACK_MODE"),
@@ -241,8 +253,14 @@ def test_every_probeable_provider_can_be_signed_up_for():
             linked[item.provider] = True
     # zhipu-mcp-reader shares zhipu-mcp's credential and is linked through it.
     shares = {"zhipu-mcp-reader": "zhipu-mcp"}
+    routing_only = {"jev": "TYPESAFE_"}
     missing = []
     for provider in service.PROBE_KIND:
+        if provider in routing_only:
+            prefix = routing_only[provider]
+            if not any(item.section == "routing" and item.key.startswith(prefix) and (item.key_url or item.docs_url) for item in CONFIG_FIELDS):
+                missing.append(provider)
+            continue
         target = shares.get(provider, provider)
         if not linked.get(target) and not linked.get(provider):
             missing.append(provider)

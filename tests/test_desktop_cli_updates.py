@@ -1,7 +1,6 @@
 """Manager ownership and exact-target updates without touching real installs."""
 import json
 import os
-from pathlib import Path
 import sys
 import subprocess
 
@@ -16,7 +15,7 @@ def chinese_presentation():
         yield
 
 from smart_search import desktop_cli
-from smart_search.desktop_backend import Backend, manager_environment
+from smart_search.desktop_backend import Backend
 from smart_search.desktop_updates import Updates
 
 

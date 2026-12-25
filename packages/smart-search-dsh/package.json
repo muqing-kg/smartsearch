@@ -1,16 +1,16 @@
 {
-  "name": "@konbakuyomu/smart-search-dsh",
-  "version": "0.2.0",
-  "description": "DeepSeek Harness bundle exposing bounded Smart Search CLI tools: search, fetch, route, deep, research, map, exa-search, zhipu-search, context7-docs, doctor.",
+  "name": "@muqing-kg/smart-search-dsh",
+  "version": "0.5.3",
+  "description": "DeepSeek Harness bundle exposing catalog-driven Smart Search tools for search, research, documentation, academic sources, and provider-specific retrieval.",
   "license": "MIT",
-  "homepage": "https://github.com/konbakuyomu/smartsearch/tree/main/packages/smart-search-dsh#readme",
+  "homepage": "https://github.com/muqing-kg/smartsearch/tree/main/packages/smart-search-dsh#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/konbakuyomu/smartsearch.git",
+    "url": "git+https://github.com/muqing-kg/smartsearch.git",
     "directory": "packages/smart-search-dsh"
   },
   "bugs": {
-    "url": "https://github.com/konbakuyomu/smartsearch/issues"
+    "url": "https://github.com/muqing-kg/smartsearch/issues"
   },
   "keywords": [
     "deepseek-harness",
@@ -22,28 +22,40 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "lib/**/*.js",
     "src/**/*.js",
-    "scripts/*.mjs",
+    "runtime/**",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "build:runtime": "node scripts/build-runtime.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:installed": "node --test test/runner.test.mjs test/manager.test.mjs",
+    "verify:runtime": "node scripts/verify-runtime.mjs",
     "check:package": "node scripts/check-package.mjs",
-    "pack:dry": "npm pack --dry-run",
     "lifecycle:isolated": "node scripts/isolated-profile-lifecycle.mjs"
   },
+  "packageManager": "npm@10.9.3",
   "engines": {
-    "node": ">=18"
+    "node": "^24.22.3 || >=26.13.1"
   },
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.1.1-rc.2",
-    "@deepseek-ai/dsh-tools": "0.1.1-rc.2"
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {
@@ -54,6 +66,13 @@
     }
   },
   "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     }

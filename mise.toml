@@ -1,11 +1,11 @@
 # Development toolchain for smart-search.
 #
-# Both versions satisfy the declared ranges (Python >=3.10, Node >=18).
-# CI independently covers Python 3.10/3.12 and Node 18/22/24.
+# Python satisfies the CLI requirement (>=3.10). The DSH plugin requires its host Node range.
+# The general CI matrix independently covers the CLI's Node versions and Python 3.10/3.12.
 # macOS packaging also uses this toolchain; npm and the general CI matrix are independent.
 [tools]
 python = "3.13.14"
-node = "24.16.0"
+node = "24.22.3"
 dotnet = "8.0.422"
 swift = "system" # Use the Apple Swift toolchain from the selected Xcode and macOS SDK.
 "pipx:dmgbuild" = { version = "1.6.7", os = ["macos"] }

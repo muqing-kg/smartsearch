@@ -18,7 +18,8 @@ internal sealed record CommandArgument(
     IReadOnlyList<string> Flags,
     bool IsBoolean,
     bool Multiple,
-    bool Required);
+    bool Required,
+    bool ConsumesFollowingValues = false);
 
 internal sealed record CommandValue(string? Text, bool IsChecked = false);
 
@@ -84,6 +85,13 @@ internal static class ProtocolArguments
                 continue;
             }
 
+            if (field.ConsumesFollowingValues)
+            {
+                result.Add(field.Flags[0]);
+                result.AddRange(values);
+                continue;
+            }
+
             foreach (var item in field.Multiple ? values : values.Take(1))
             {
                 result.Add(field.Flags[0]);
@@ -115,6 +123,10 @@ internal static class ProtocolSelfTest
                 _ => new(null)
             });
         Debug.Assert(arguments.SequenceEqual(["Smart Search", "--limit", "5", "--verbose", "--tag", "docs", "--tag", "web"]));
+        var exa = ProtocolArguments.Build(
+            [new("include_domains", ["--include-domains"], false, true, false, true)],
+            _ => new("openai.com\nanthropic.com"));
+        Debug.Assert(exa.SequenceEqual(["--include-domains", "openai.com", "anthropic.com"]));
         Debug.Assert(ControlValueComparer.Equal(new CommandValue(null, false), new CommandValue(null, false)));
         Debug.Assert(!ControlValueComparer.Equal(new CommandValue(null, false), new CommandValue(null, true)));
         var operations = new OperationState();

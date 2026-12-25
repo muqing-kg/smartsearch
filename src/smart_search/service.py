@@ -20,7 +20,6 @@ from .intent_router import (
     CURRENT_INTENT_KEYWORDS as ROUTER_CURRENT_INTENT_KEYWORDS,
     DOCS_INTENT_KEYWORDS as ROUTER_DOCS_INTENT_KEYWORDS,
     FETCH_INTENT_KEYWORDS as ROUTER_FETCH_INTENT_KEYWORDS,
-    VERTICAL_INTENT_KEYWORDS as ROUTER_VERTICAL_INTENT_KEYWORDS,
     build_rules_route,
     extract_urls as router_extract_urls,
     normalize_router_mode,
@@ -42,7 +41,6 @@ from .providers.openai_compatible import (
 from .providers.sciverse import SciverseProvider
 from .providers.specstream import SpecStreamFetchProvider, SpecStreamSearchProvider
 from .providers.tinyfish import TinyFishFetchProvider, TinyFishSearchProvider
-from .providers.xai_responses import XAIResponsesSearchProvider
 from .providers.yuanbao import YuanbaoSearchProvider
 from .providers.zhipu import ZhipuWebSearchProvider
 from .providers.zhipu_mcp import ZhipuMCPProvider
@@ -64,7 +62,7 @@ from .sciverse_schema import (
     normalize_sciverse_retrieval,
     normalize_sciverse_semantic_payload,
 )
-from .sources import merge_sources, model_answer_problem, new_session_id, split_answer_and_sources
+from .sources import model_answer_problem, new_session_id, split_answer_and_sources
 from .utils import extract_unique_urls, search_prompt
 
 
@@ -179,7 +177,7 @@ RESEARCH_JS_HEAVY_KEYWORDS = {
 }
 RESEARCH_PDF_KEYWORDS = {"pdf", "arxiv", "论文", "paper", ".pdf"}
 RESEARCH_PROFILE_ORDER = {
-    "main_search": ["xai-responses", "openai-compatible"],
+    "main_search": ["openai-compatible"],
     "web_search": ["zhipu", "zhipu-mcp", "tavily", "firecrawl", "tinyfish", "deepseek", "yuanbao", "specstream"],
     "docs_search": ["context7", "exa"],
     "web_fetch": ["tavily", "jina", "zhipu-mcp-reader", "firecrawl", "tinyfish", "deepseek", "specstream"],
@@ -188,13 +186,6 @@ RESEARCH_PROFILE_ORDER = {
     "synthesis": ["main-search"],
 }
 PROVIDER_PROFILES: dict[str, dict[str, Any]] = {
-    "xai-responses": {
-        "capability": "main_search",
-        "fallback_group": "main_search",
-        "minimum_profile_role": "main_search",
-        "quality_filters": ["source extraction required for high-risk claims"],
-        "route_reasons": ["broad live answer", "primary synthesis"],
-    },
     "openai-compatible": {
         "capability": "main_search",
         "fallback_group": "main_search",
@@ -321,14 +312,16 @@ PROVIDER_PROFILES: dict[str, dict[str, Any]] = {
         "route_reasons": ["evidence-only synthesis"],
     },
 }
-MAIN_SEARCH_FALLBACK_CHAIN = ["xai-responses", "openai-compatible"]
+MAIN_SEARCH_FALLBACK_CHAIN = ["openai-compatible"]
 MAIN_SEARCH_PROVIDER_ALIASES = {
-    "xai-responses": {"xai-responses", "xai", "grok", "grok-web-tools"},
-    "openai-compatible": {"openai-compatible", "openai", "chat-completions", "primary"},
+    "openai-compatible": {
+        "openai-compatible", "openai", "chat-completions", "primary",
+        "xai-responses", "xai", "grok", "grok-web-tools",
+    },
 }
 MODEL_BREAKER_FAILURE_THRESHOLD = 2
 MODEL_BREAKER_COOLDOWN_SECONDS = 600.0
-_OPENAI_COMPATIBLE_MODEL_BREAKERS: dict[tuple[str, str, str], dict[str, Any]] = {}
+_OPENAI_COMPATIBLE_MODEL_BREAKERS: dict[tuple[str, str, str, str], dict[str, Any]] = {}
 
 
 # asyncio may fire a timer up to one clock tick early (15.6 ms for Windows
@@ -550,7 +543,6 @@ def _provider_disabled_result(provider: str) -> dict[str, Any] | None:
 
 
 PROVIDER_CREDENTIAL_SOURCES: dict[str, Any] = {
-    "xai-responses": lambda: (config.xai_api_key, config.xai_api_url),
     "openai-compatible": lambda: (config.openai_compatible_api_key, config.openai_compatible_api_url),
     "zhipu": lambda: (config.zhipu_api_key, config.zhipu_api_url),
     "zhipu-mcp": lambda: (config.zhipu_mcp_api_key, config.zhipu_mcp_search_api_url),
@@ -720,42 +712,70 @@ def provider_health_status() -> dict[str, Any]:
     }
 
 
-def _openai_model_breaker_key(api_url: str, model: str, api_mode: str = "chat-completions") -> tuple[str, str, str]:
-    return (normalize_openai_compatible_api_url(api_url), model, api_mode)
+def _breaker_number(value: Any) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
+def _breaker_failure_count(value: Any) -> int:
+    number = _breaker_number(value)
+    return int(number) if number > 0 else 0
+
+
+def _openai_model_breaker_key(
+    api_url: str, model: str, api_mode: str = "chat-completions", api_key: str = ""
+) -> tuple[str, str, str, str]:
+    return (normalize_openai_compatible_api_url(api_url), model, api_mode, provider_fingerprint(api_key))
 
 
 def reset_runtime_breakers() -> None:
     _OPENAI_COMPATIBLE_MODEL_BREAKERS.clear()
 
 
-def _openai_model_breaker_state(api_url: str, model: str, api_mode: str = "chat-completions") -> dict[str, Any]:
-    key = _openai_model_breaker_key(api_url, model, api_mode)
-    state = _OPENAI_COMPATIBLE_MODEL_BREAKERS.get(key, {})
-    opened_until = float(state.get("opened_until") or 0.0)
+def _openai_model_breaker_state(
+    api_url: str, model: str, api_mode: str = "chat-completions", api_key: str = ""
+) -> dict[str, Any]:
+    key = _openai_model_breaker_key(api_url, model, api_mode, api_key)
+    state = _OPENAI_COMPATIBLE_MODEL_BREAKERS.get(key)
+    if not isinstance(state, dict):
+        _OPENAI_COMPATIBLE_MODEL_BREAKERS.pop(key, None)
+        state = {}
+    opened_until = _breaker_number(state.get("opened_until"))
     now = time.monotonic()
     if opened_until and opened_until > now:
         return {
             "state": "open",
             "opened_until_seconds": round(opened_until - now, 3),
-            "consecutive_failures": int(state.get("consecutive_failures") or 0),
+            "consecutive_failures": _breaker_failure_count(state.get("consecutive_failures")),
         }
     if opened_until and opened_until <= now:
         _OPENAI_COMPATIBLE_MODEL_BREAKERS.pop(key, None)
         state = {}
-    return {"state": "closed", "consecutive_failures": int(state.get("consecutive_failures") or 0)}
+    return {"state": "closed", "consecutive_failures": _breaker_failure_count(state.get("consecutive_failures"))}
 
 
-def _record_openai_model_success(api_url: str, model: str, api_mode: str = "chat-completions") -> None:
-    _OPENAI_COMPATIBLE_MODEL_BREAKERS.pop(_openai_model_breaker_key(api_url, model, api_mode), None)
+def _record_openai_model_success(
+    api_url: str, model: str, api_mode: str = "chat-completions", api_key: str = ""
+) -> None:
+    _OPENAI_COMPATIBLE_MODEL_BREAKERS.pop(_openai_model_breaker_key(api_url, model, api_mode, api_key), None)
 
 
-def _record_openai_model_failure(api_url: str, model: str, api_mode: str = "chat-completions") -> dict[str, Any]:
-    key = _openai_model_breaker_key(api_url, model, api_mode)
-    state = _OPENAI_COMPATIBLE_MODEL_BREAKERS.setdefault(key, {"consecutive_failures": 0, "opened_until": 0.0})
-    state["consecutive_failures"] = int(state.get("consecutive_failures") or 0) + 1
+def _record_openai_model_failure(
+    api_url: str, model: str, api_mode: str = "chat-completions", api_key: str = ""
+) -> dict[str, Any]:
+    key = _openai_model_breaker_key(api_url, model, api_mode, api_key)
+    state = _OPENAI_COMPATIBLE_MODEL_BREAKERS.get(key)
+    if not isinstance(state, dict):
+        state = {"consecutive_failures": 0, "opened_until": 0.0}
+    state["consecutive_failures"] = _breaker_failure_count(state.get("consecutive_failures")) + 1
+    state["opened_until"] = _breaker_number(state.get("opened_until"))
     if state["consecutive_failures"] >= MODEL_BREAKER_FAILURE_THRESHOLD:
         state["opened_until"] = time.monotonic() + MODEL_BREAKER_COOLDOWN_SECONDS
-    return _openai_model_breaker_state(api_url, model, api_mode)
+    _OPENAI_COMPATIBLE_MODEL_BREAKERS[key] = state
+    return _openai_model_breaker_state(api_url, model, api_mode, api_key)
 
 
 def _openai_model_candidates(provider_config: dict[str, Any], *, fallback_mode: str, model_override: str) -> list[dict[str, Any]]:
@@ -875,13 +895,12 @@ def _append_openai_transport_attempts(
     if candidate_config.get("provider") != "openai-compatible" or not transport_attempts:
         return False
     for transport_attempt in transport_attempts:
-        transport_extra = {
+        transport_extra = dict(extra or {})
+        transport_extra.update({
             key: value
             for key, value in transport_attempt.items()
             if key not in {"status", "error_type", "error", "elapsed_ms", "result_count"}
-        }
-        if extra:
-            transport_extra.update(extra)
+        })
         if candidate_config.get("fallback_from_model"):
             transport_extra["fallback_from_model"] = candidate_config["fallback_from_model"]
         provider_attempts.append(
@@ -996,8 +1015,6 @@ def _provider_supports_capability(provider: str, capability: str) -> bool:
 def _provider_configured(provider: str) -> bool:
     if not config.provider_enabled(provider):
         return False
-    if provider == "xai-responses":
-        return bool(config.xai_api_key)
     if provider == "openai-compatible":
         return bool(config.openai_compatible_api_url and config.openai_compatible_api_key)
     if provider == "context7":
@@ -1047,10 +1064,14 @@ def _configured_for_capability(capability: str, capability_status: dict[str, Any
 def _safe_provider_overrides() -> tuple[list[str], list[str], list[str]]:
     search_providers = set(PROVIDER_PROFILES)
     allowed_disabled_providers = search_providers | {"jev-synthesis"}
-    preferred = [provider for provider in config.research_preferred_providers if provider in search_providers]
-    disabled = [provider for provider in config.research_disabled_providers if provider in allowed_disabled_providers]
-    invalid = [provider for provider in config.research_preferred_providers if provider not in search_providers]
-    invalid.extend(provider for provider in config.research_disabled_providers if provider not in allowed_disabled_providers)
+    aliases = MAIN_SEARCH_PROVIDER_ALIASES["openai-compatible"]
+    canonical = lambda provider: "openai-compatible" if provider in aliases else provider
+    raw_preferred = [canonical(provider) for provider in config.research_preferred_providers]
+    raw_disabled = [canonical(provider) for provider in config.research_disabled_providers]
+    preferred = list(dict.fromkeys(provider for provider in raw_preferred if provider in search_providers))
+    disabled = list(dict.fromkeys(provider for provider in raw_disabled if provider in allowed_disabled_providers))
+    invalid = [provider for provider in raw_preferred if provider not in search_providers]
+    invalid.extend(provider for provider in raw_disabled if provider not in allowed_disabled_providers)
     return preferred, disabled, invalid
 
 
@@ -1608,8 +1629,10 @@ def get_capability_status() -> dict[str, Any]:
 
 def _minimum_profile_result(profile: str, capability_status: dict[str, Any]) -> dict[str, Any]:
     required = [] if profile == "off" else ["retrieval"]
+    _, disabled, _ = _safe_provider_overrides()
+    disabled = set(disabled)
     available = any(
-        provider not in config.research_disabled_providers
+        provider not in disabled
         and not PROVIDER_PROFILES.get(provider, {}).get("explicit_only")
         for status in capability_status.values() for provider in status.get("configured", [])
     )
@@ -1655,19 +1678,6 @@ def _main_search_provider_configs(model_override: str = "", providers: str = "au
     provider_filter = _parse_provider_filter(providers)
     by_provider: dict[str, dict[str, Any]] = {}
 
-    if _provider_allowed("xai-responses", provider_filter) and _provider_configured("xai-responses"):
-        by_provider["xai-responses"] = {
-            "provider": "xai-responses",
-            "mode": "xai-responses",
-            "api_url": config.xai_api_url,
-            "api_key": config.xai_api_key,
-            "model": model_override or config.xai_model,
-            "tools": config.parse_xai_tools(config.xai_tools_raw),
-            "reasoning_effort": config.xai_reasoning_effort,
-            "stream": config.xai_stream,
-            "source": "XAI_*",
-        }
-
     if _provider_allowed("openai-compatible", provider_filter) and _provider_configured("openai-compatible"):
         by_provider["openai-compatible"] = {
             "provider": "openai-compatible",
@@ -1679,6 +1689,7 @@ def _main_search_provider_configs(model_override: str = "", providers: str = "au
             "fallback_models": [] if model_override else config.openai_compatible_fallback_models,
             "stream": config.openai_compatible_stream,
             "tools": config.openai_compatible_tools,
+            "reasoning_effort": config.openai_compatible_reasoning_effort,
             "require_web_search": config.openai_compatible_require_web_search,
             "source": "OPENAI_COMPATIBLE_*",
         }
@@ -1694,29 +1705,18 @@ def _main_search_providers(provider_configs: list[dict[str, Any]], fallback: str
     selected = provider_configs if fallback != "off" else provider_configs[:1]
     providers: list[Any] = []
     for provider_config in selected:
-        if provider_config["provider"] == "xai-responses":
-            providers.append(
-                XAIResponsesSearchProvider(
-                    provider_config["api_url"],
-                    provider_config["api_key"],
-                    provider_config["model"],
-                    provider_config["tools"],
-                    stream=provider_config.get("stream", False),
-                    reasoning_effort=provider_config.get("reasoning_effort", ""),
-                )
+        providers.append(
+            OpenAICompatibleSearchProvider(
+                provider_config["api_url"],
+                provider_config["api_key"],
+                provider_config["model"],
+                provider_config.get("stream", False),
+                provider_config.get("api_mode", provider_config.get("mode", "chat-completions")),
+                tools=provider_config.get("tools") or [],
+                require_web_search=bool(provider_config.get("require_web_search")),
+                reasoning_effort=provider_config.get("reasoning_effort", ""),
             )
-        else:
-            providers.append(
-                OpenAICompatibleSearchProvider(
-                    provider_config["api_url"],
-                    provider_config["api_key"],
-                    provider_config["model"],
-                    provider_config.get("stream", False),
-                    provider_config.get("api_mode", provider_config.get("mode", "chat-completions")),
-                    tools=provider_config.get("tools") or [],
-                    require_web_search=bool(provider_config.get("require_web_search")),
-                )
-            )
+        )
     return providers
 
 
@@ -1725,8 +1725,7 @@ async def _search_model_channel(
     deadline: float, fallback: str, model_override: str,
 ) -> dict[str, Any]:
     """Keep existing model/transport failover inside the selected search channel."""
-    candidates = (_openai_model_candidates(provider_config, fallback_mode=fallback, model_override=model_override)
-                  if provider_config["provider"] == "openai-compatible" else [provider_config])
+    candidates = _openai_model_candidates(provider_config, fallback_mode=fallback, model_override=model_override)
     attempts: list[dict] = []
     result: dict[str, Any] = {"ok": False, "content": "", "attempts": attempts,
                               "primary_api_mode": provider_config["mode"],
@@ -1741,18 +1740,18 @@ async def _search_model_channel(
             break
         started = time.time()
         api_mode = candidate.get("api_mode", candidate["mode"])
-        relay = candidate["provider"] == "openai-compatible"
+        relay = True
         extra = {"model": candidate["model"], "model_role": candidate.get("model_role", "primary"),
                  "stream": bool(candidate.get("stream")), "api_mode": api_mode,
+                 "reasoning_effort": candidate.get("reasoning_effort", ""),
+                 "transport": "stream" if candidate.get("stream") else "non_stream",
                  "attempt_timeout_seconds": round(remaining, 3)}
-        if candidate["provider"] == "xai-responses":
-            extra["reasoning_effort"] = candidate.get("reasoning_effort", "")
-            extra["transport"] = "stream" if candidate.get("stream") else "non_stream"
         if candidate.get("fallback_from_model"):
             extra["fallback_from_model"] = candidate["fallback_from_model"]
         if relay:
             extra["endpoint"] = openai_compatible_endpoint(candidate["api_url"], api_mode)
-            breaker = _openai_model_breaker_state(candidate["api_url"], candidate["model"], api_mode)
+            api_key = candidate.get("api_key") or ""
+            breaker = _openai_model_breaker_state(candidate["api_url"], candidate["model"], api_mode, api_key)
             if breaker.get("state") == "open":
                 attempts.append(_attempt("main_search", candidate["provider"], "skipped", started,
                                          error_type="network_error", error="model breaker open", extra={**extra, "breaker_state": breaker}))
@@ -1781,12 +1780,12 @@ async def _search_model_channel(
             result.update(ok=True, content=content, model=candidate["model"], primary_api_mode=candidate["mode"],
                           error_type="", error="")
             if relay:
-                _record_openai_model_success(candidate["api_url"], candidate["model"], api_mode)
+                _record_openai_model_success(candidate["api_url"], candidate["model"], api_mode, api_key)
         except Exception as exc:
             error_type, error = classify_provider_exception(exc)
             result.update(error_type=error_type, error=error)
             if relay:
-                extra["breaker_state"] = _record_openai_model_failure(candidate["api_url"], candidate["model"], api_mode)
+                extra["breaker_state"] = _record_openai_model_failure(candidate["api_url"], candidate["model"], api_mode, api_key)
         finally:
             if not _append_openai_transport_attempts(attempts, provider, candidate, extra=extra):
                 attempts.append(_attempt("main_search", candidate["provider"], status, started,
@@ -2868,31 +2867,43 @@ def _context7_result(data: dict[str, Any], api_key: str) -> dict[str, Any]:
     return data
 
 
-async def _test_primary_chat_completion(api_url: str, api_key: str, model: str) -> dict[str, Any]:
-    return await _test_openai_compatible_primary(api_url, api_key, model, api_mode="chat-completions")
-
-
 async def _test_openai_compatible_primary(
     api_url: str,
     api_key: str,
     model: str,
     *,
     api_mode: str,
+    reasoning_effort: str = "",
+    stream: bool = False,
 ) -> dict[str, Any]:
-    provider = OpenAICompatibleSearchProvider(api_url, api_key, model, stream=False, api_mode=api_mode)
+    provider = OpenAICompatibleSearchProvider(
+        api_url, api_key, model, stream=stream, api_mode=api_mode, reasoning_effort=reasoning_effort,
+    )
     start = time.time()
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        response = await client.post(
-            provider._api_endpoint(),
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
-            json=provider._build_request_payload("Reply with exactly: ok", "Reply with exactly: ok", stream=False),
-        )
-        response_time = _elapsed_ms(start)
-        content_type = response.headers.get("content-type", "")
-        if response.status_code != 200:
+    headers = {
+        "Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    payload = provider._build_request_payload("Reply with exactly: ok", "Reply with exactly: ok", stream=stream)
+    if not stream:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post(provider._api_endpoint(), headers=headers, json=payload)
+            response_time = _elapsed_ms(start)
+            content_type = response.headers.get("content-type", "")
+            if response.status_code != 200:
+                return {
+                    "status": "warning",
+                    "message": source_message('HTTP {0}: {1}', response.status_code, sanitize_provider_error_message(response.text, limit=100)),
+                    "response_time_ms": response_time,
+                    "http_status": response.status_code,
+                    "content_type": content_type,
+                    "has_content": bool(response.text.strip()),
+                    "api_mode": api_mode,
+                    "endpoint": provider._api_endpoint(),
+                }
             return {
-                "status": "warning",
-                "message": source_message('HTTP {0}: {1}', response.status_code, sanitize_provider_error_message(response.text, limit=100)),
+                "status": "ok",
+                "message": source_message('{0} endpoint available (HTTP {1})', api_mode, response.status_code),
                 "response_time_ms": response_time,
                 "http_status": response.status_code,
                 "content_type": content_type,
@@ -2900,16 +2911,34 @@ async def _test_openai_compatible_primary(
                 "api_mode": api_mode,
                 "endpoint": provider._api_endpoint(),
             }
-        return {
-            "status": "ok",
-            "message": source_message('{0} endpoint available (HTTP {1})', api_mode, response.status_code),
-            "response_time_ms": response_time,
-            "http_status": response.status_code,
-            "content_type": content_type,
-            "has_content": bool(response.text.strip()),
-            "api_mode": api_mode,
-            "endpoint": provider._api_endpoint(),
-        }
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        async with client.stream("POST", provider._api_endpoint(), headers=headers, json=payload) as response:
+            response_time = _elapsed_ms(start)
+            content_type = response.headers.get("content-type", "")
+            if response.status_code != 200:
+                await response.aread()
+                return {
+                    "status": "warning",
+                    "message": source_message('HTTP {0}: {1}', response.status_code, sanitize_provider_error_message(response.text, limit=100)),
+                    "response_time_ms": response_time,
+                    "http_status": response.status_code,
+                    "content_type": content_type,
+                    "has_content": bool(response.text.strip()),
+                    "api_mode": api_mode,
+                    "endpoint": provider._api_endpoint(),
+                }
+            content = await provider._parse_streaming_response(response)
+            has_content = bool(content.strip())
+            return {
+                "status": "ok" if has_content else "warning",
+                "message": source_message('HTTP {0}; {1}', response.status_code, "收到流式内容" if has_content else "流式响应没有返回文本"),
+                "response_time_ms": response_time,
+                "http_status": response.status_code,
+                "content_type": content_type,
+                "has_content": has_content,
+                "api_mode": api_mode,
+                "endpoint": provider._api_endpoint(),
+            }
 
 
 def _diagnose_check_result(
@@ -3002,11 +3031,12 @@ async def _probe_openai_compatible_search_shape(
     api_mode: str = "chat-completions",
     tools: list[str] | None = None,
     require_web_search: bool = False,
+    reasoning_effort: str = "",
 ) -> dict[str, Any]:
     name = f"真实 {api_mode} search 请求 (stream={'true' if stream else 'false'})"
     start = time.time()
     provider = OpenAICompatibleSearchProvider(api_url, api_key, model, stream=stream, api_mode=api_mode, tools=tools,
-                                              require_web_search=require_web_search)
+                                              require_web_search=require_web_search, reasoning_effort=reasoning_effort)
     payload = provider._build_search_payload(search_prompt, get_local_time_info() + "\nping", stream=stream)
     headers = provider._build_api_headers()
     headers["User-Agent"] = "smart-search/diagnose"
@@ -3109,14 +3139,15 @@ async def _probe_openai_compatible_web_search(
     timeout_seconds: float,
     tools: list[str] | None = None,
     require_web_search: bool = False,
+    reasoning_effort: str = "",
 ) -> dict:
     name = "联网搜索能力"
     start = time.time()
     provider = OpenAICompatibleSearchProvider(api_url, api_key, model, stream=stream, api_mode=api_mode, tools=tools,
-                                              require_web_search=require_web_search)
+                                              require_web_search=require_web_search, reasoning_effort=reasoning_effort)
     answer = ""
     source_count = 0
-    observes_web_search = api_mode == "responses" and bool(tools)
+    observes_web_search = api_mode == "responses" and any(tool in {"web_search", "web_search_preview"} for tool in tools or [])
     try:
         content = await asyncio.wait_for(provider.search("What is the latest stable Python release? Cite the source URL."), timeout_seconds)
         answer, sources = split_answer_and_sources(content or "")
@@ -3151,6 +3182,7 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
     api_key = config.openai_compatible_api_key
     model = config.openai_compatible_model
     info = config.config_path_info()
+    reasoning_effort = ""
 
     def invalid_config(error: Exception, configured_api_mode: str, summary: str, recommendation: str) -> dict[str, Any]:
         return {
@@ -3160,6 +3192,7 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
             "api_key": config._mask_api_key(api_key) if api_key else "未配置",
             "model": model,
             "configured_api_mode": configured_api_mode,
+            "configured_reasoning_effort": reasoning_effort,
             "configured_stream": config.openai_compatible_stream,
             "timeout_seconds": timeout_seconds,
             "config_file": info.get("config_file", ""),
@@ -3182,8 +3215,14 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
         tools = config.openai_compatible_tools
     except ValueError as e:
         return invalid_config(e, api_mode, source_message('OpenAI-compatible tools are invalid.'),
-                              source_message('Use OPENAI_COMPATIBLE_TOOLS=web_search (or web_search_preview) only with '
+                              source_message('Use OPENAI_COMPATIBLE_TOOLS=web_search, web_search_preview, or x_search only with '
                                              'OPENAI_COMPATIBLE_API_MODE=responses; otherwise leave it empty.'))
+    try:
+        reasoning_effort = config.openai_compatible_reasoning_effort
+    except ValueError as e:
+        return invalid_config(e, api_mode, source_message('OpenAI-compatible reasoning effort is invalid.'),
+                              source_message('Set OPENAI_COMPATIBLE_REASONING_EFFORT to none, low, medium, high, or xhigh together with '
+                                             'OPENAI_COMPATIBLE_API_MODE=responses, or leave it empty.'))
     try:
         require_web_search = config.openai_compatible_require_web_search
     except ValueError as e:
@@ -3199,6 +3238,7 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
         "model": model,
         "configured_api_mode": api_mode,
         "configured_tools": tools,
+        "configured_reasoning_effort": reasoning_effort,
         "configured_require_web_search": require_web_search,
         "endpoint": endpoint if api_url else "",
         "configured_stream": config.openai_compatible_stream,
@@ -3227,10 +3267,9 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
         return result
 
     try:
-        quick = (
-            await _test_primary_chat_completion(api_url, api_key, model)
-            if api_mode == "chat-completions"
-            else await _test_openai_compatible_primary(api_url, api_key, model, api_mode=api_mode)
+        quick = await _test_openai_compatible_primary(
+            api_url, api_key, model, api_mode=api_mode,
+            reasoning_effort=reasoning_effort, stream=config.openai_compatible_stream,
         )
     except httpx.TimeoutException as e:
         quick = {"status": "timeout", "message": source_message('轻量 {0} 请求超时: {1}', api_mode, sanitize_provider_error_message(e))}
@@ -3252,6 +3291,8 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
     tool_kwargs: dict[str, Any] = {"tools": tools} if tools else {}
     if require_web_search:
         tool_kwargs["require_web_search"] = True
+    if reasoning_effort:
+        tool_kwargs["reasoning_effort"] = reasoning_effort
     probe_kwargs = {"stream": False, "timeout_seconds": timeout_seconds, **tool_kwargs}
     if api_mode != "chat-completions":
         probe_kwargs["api_mode"] = api_mode
@@ -3295,10 +3336,20 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
     result["timeout_policy"] = OPENAI_COMPATIBLE_TIMEOUT_POLICY
 
     ok, summary, recommendation = _openai_compatible_diagnosis(quick_check, no_stream, stream)
+    connectivity_ok = ok
+    web_search_required = require_web_search or any(
+        tool in {"web_search", "web_search_preview"} for tool in tools
+    )
+    configured_capability_required = bool(tools) or web_search_required
     # Under a rate limit the web probe fails for the same reason; its advice would mislead.
     rate_limited = not ok and _rate_limited(quick_check, no_stream, stream)
-    if ok and not result["web_search_capable"]:
-        summary = source_message('Connectivity passed, but the web search probe did not pass.')
+    if connectivity_ok and configured_capability_required and not result["web_search_capable"]:
+        ok = False
+        summary = source_message(
+            'Connectivity passed, but the configured web search capability did not pass.'
+            if web_search_required else 'Connectivity passed, but the configured tool capability did not pass.'
+        )
+        recommendation = source_message('{0} Configured tool capability did not pass: {1}', recommendation, web['message'])
     if not rate_limited and web.get("web_search_verified") is True and web["status"] != "ok":
         recommendation = source_message(
             '{0} A web_search_call completed, but the answer did not pass the source check. Inspect the answer and its citations.',
@@ -3316,10 +3367,11 @@ async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str,
     result.update(
         {
             "ok": ok,
-            "error_type": "" if ok else "rate_limited" if rate_limited else "network_error",
+            "error_type": "" if ok else "rate_limited" if rate_limited else "provider_error" if connectivity_ok and not result["web_search_capable"] else "network_error",
             "error": "" if ok else summary,
             "summary": summary,
             "recommendation": recommendation,
+            "web_search_required": web_search_required,
             "elapsed_ms": _elapsed_ms(start),
         }
     )
@@ -3332,8 +3384,12 @@ async def _test_primary_connection(
     model: str,
     *,
     api_mode: str = "chat-completions",
+    reasoning_effort: str = "",
+    stream: bool = False,
 ) -> dict[str, Any]:
-    completion_test = await _test_openai_compatible_primary(api_url, api_key, model, api_mode=api_mode)
+    completion_test = await _test_openai_compatible_primary(
+        api_url, api_key, model, api_mode=api_mode, reasoning_effort=reasoning_effort, stream=stream,
+    )
     completion_label = "聊天接口" if api_mode == "chat-completions" else "Responses 接口"
     completion_key = "chat_completion_test" if api_mode == "chat-completions" else "responses_test"
 
@@ -3408,43 +3464,15 @@ async def _test_primary_connection(
     return result
 
 
-async def _test_primary_responses(provider: XAIResponsesSearchProvider) -> dict[str, Any]:
-    start = time.time()
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        response = await client.post(
-            f"{provider.api_url}/responses",
-            headers={"Authorization": f"Bearer {provider.api_key}", "Content-Type": "application/json"},
-            # Same transport and reasoning as a search, but no tools, so a test never runs a billed search.
-            json={
-                "model": provider.model,
-                "input": [{"role": "user", "content": "Reply with exactly: ok"}],
-                **provider.request_options(),
-            },
-        )
-        response_time = _elapsed_ms(start)
-        if response.status_code != 200:
-            return {
-                "status": "warning",
-                "message": source_message('HTTP {0}: {1}', response.status_code, sanitize_provider_error_message(response.text, limit=100)),
-                "response_time_ms": response_time,
-            }
-        # A stream can still fail after HTTP 200, so read it the way a search does.
-        if provider.stream and not await provider.parse_stream(response):
-            return {"status": "warning", "message": source_message('xAI Responses 流式响应没有返回文本'), "response_time_ms": response_time}
-        return {"status": "ok", "message": source_message('xAI Responses API 可用 (HTTP {0})', response.status_code), "response_time_ms": response_time}
-
-
 async def _test_main_provider_connection(provider_config: dict[str, Any]) -> dict[str, Any]:
-    if provider_config["mode"] == "xai-responses":
-        return await _test_primary_responses(_main_search_providers([provider_config], fallback="off")[0])
     api_mode = provider_config.get("api_mode", provider_config.get("mode", "chat-completions"))
-    if api_mode == "chat-completions":
-        return await _test_primary_connection(provider_config["api_url"], provider_config["api_key"], provider_config["model"])
     return await _test_primary_connection(
         provider_config["api_url"],
         provider_config["api_key"],
         provider_config["model"],
         api_mode=api_mode,
+        reasoning_effort=provider_config.get("reasoning_effort", ""),
+        stream=bool(provider_config.get("stream")),
     )
 
 
@@ -3463,7 +3491,7 @@ async def _safe_test_main_provider_connection(provider_config: dict[str, Any]) -
             "status": "error",
             "message": source_message('{0} 未知错误: {1}', provider_config['provider'], sanitize_provider_error_message(e)),
         }
-    if provider_config["mode"] == "xai-responses":
+    if provider_config.get("provider") == "openai-compatible":
         # Name what the test sent in every outcome, so it can be compared with a real search.
         effort, stream = provider_config.get("reasoning_effort", ""), bool(provider_config.get("stream"))
         result["sent"] = {"reasoning_effort": effort, "stream": stream, "tools": []}
@@ -3756,14 +3784,38 @@ def _record_doctor_probes(info: dict[str, Any]) -> None:
         _record_probe_result(provider, info.get(key))
 
 
+async def _test_jev_connection() -> dict[str, Any]:
+    """Check the routing model with one minimal hosted judgment."""
+    try:
+        settings = config.jev_settings()
+    except ValueError as error:
+        return {"status": "config_error", "message": str(error)}
+    if not settings.api_key:
+        return {"status": "not_configured", "message": source_message('TYPESAFE_API_KEY 未设置，决策模型不可用'), "model": settings.model}
+    start = time.time()
+    client = JevClient(settings, time.monotonic() + settings.timeout, verify=config.ssl_verify_enabled)
+    try:
+        await client.evaluate(
+            {"diagnostic": "Smart Search connection check"},
+            {"connection": noul("Is this state a connection check?", "It is a diagnostic connection check.", "It is not a connection check.")},
+            "diagnostic",
+        )
+    except ProviderCallError as error:
+        status = error.error_type if error.error_type in APPROVED_PROVIDER_ERROR_TYPES else "error"
+        return {"status": status, "message": source_message('JEV 决策模型连接失败：{0}', error.error),
+                "model": settings.model, "response_time_ms": _elapsed_ms(start)}
+    return {"status": "ok", "message": source_message('JEV 决策模型连接成功'), "model": settings.model,
+            "usage": client.usage(), "response_time_ms": _elapsed_ms(start)}
+
+
 PROBE_TIMEOUT_CEILING = 20.0
 # How each provider id can be checked. "main" goes through the main-search provider
 # configs (which accept a dict, so unsaved candidate credentials work); "live" is a
 # real request; "shared:<id>" reuses another provider's probe because they share a
 # credential; "presence" only reports that a key is set.
 PROBE_KIND: dict[str, str] = {
-    "xai-responses": "main",
     "openai-compatible": "main",
+    "jev": "live",
     "exa": "live",
     "tavily": "live",
     "jina": "live",
@@ -3780,6 +3832,7 @@ PROBE_KIND: dict[str, str] = {
     "firecrawl": "presence",
 }
 _LIVE_PROBES: dict[str, Any] = {
+    "jev": _test_jev_connection,
     "exa": _test_exa_connection,
     "tavily": _test_tavily_connection,
     "jina": _test_jina_connection,
@@ -3887,6 +3940,8 @@ async def test_provider_connection(
         _record_probe_result(recorded_as, test)
 
     status = str(test.get("status") or "")
+    if not probe_model:
+        probe_model = str(test.get("model") or "")
     result = {
         "ok": status == "ok",
         "provider": provider,
@@ -3895,7 +3950,7 @@ async def test_provider_connection(
         "message": str(test.get("message") or ""),
         "response_time_ms": test.get("response_time_ms", _elapsed_ms(start)),
         "probe": probe_label,
-        "recorded_as": recorded_as if record_health else "",
+        "recorded_as": recorded_as if record_health and recorded_as in PROVIDER_CREDENTIAL_SOURCES else "",
         "error_type": "" if status == "ok" else (status if status in APPROVED_PROVIDER_ERROR_TYPES else ""),
         "error": "" if status == "ok" else str(test.get("message") or ""),
         "health": _provider_health_status(recorded_as),
@@ -4116,7 +4171,9 @@ def current_model() -> dict[str, Any]:
     try:
         api_mode = config.openai_compatible_api_mode
         tools = config.openai_compatible_tools
+        reasoning_effort = config.openai_compatible_reasoning_effort
         require_web_search = config.openai_compatible_require_web_search
+        stream = config.openai_compatible_stream
     except ValueError as e:
         return {
             "ok": False,
@@ -4126,13 +4183,13 @@ def current_model() -> dict[str, Any]:
         }
     return {
         "ok": True,
-        "xai_model": config.xai_model,
-        "xai_stream": config.xai_stream,
         "openai_compatible_model": config.openai_compatible_model,
         "openai_compatible_fallback_models": config.openai_compatible_fallback_models,
         "openai_compatible_api_mode": api_mode,
         "openai_compatible_tools": tools,
+        "openai_compatible_reasoning_effort": reasoning_effort,
         "openai_compatible_require_web_search": require_web_search,
+        "openai_compatible_stream": stream,
         "config_file": str(config.config_file),
     }
 
@@ -4142,7 +4199,7 @@ def set_model(model: str) -> dict[str, Any]:
         "ok": False,
         "error_type": "parameter_error",
         "error": (
-            source_message('The legacy default model command was removed. Use `smart-search config set XAI_MODEL <model>` or `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`.')
+            source_message('The legacy default model command was removed. Use `smart-search config set OPENAI_COMPATIBLE_MODEL <model>`.')
         ),
         "config_file": str(config.config_file),
     }
@@ -4268,7 +4325,7 @@ async def _smoke_mock(start: float) -> dict[str, Any]:
 
     minimum_status = {
         "main_search": {
-            "configured": ["xai-responses", "openai-compatible"],
+            "configured": ["openai-compatible"],
             "fallback_chain": MAIN_SEARCH_FALLBACK_CHAIN,
             "ok": True,
         },
@@ -4302,14 +4359,16 @@ async def _smoke_mock(start: float) -> dict[str, Any]:
         )
     )
 
-    main_attempts = [_attempt("main_search", "xAI Responses", "ok", time.time(), result_count=1)]
-    cases.append(_case("main_search xai responses answer path", True, {"provider_attempts": main_attempts}))
+    main_attempts = [_attempt("main_search", "OpenAI-compatible", "ok", time.time(), result_count=1)]
+    cases.append(_case("main_search compatible answer path", True, {"provider_attempts": main_attempts}))
 
     responses_provider = OpenAICompatibleSearchProvider(
         "https://relay.example.com/v1",
         "mock-key",
         "mock-model",
         api_mode="responses",
+        tools=["web_search", "x_search"],
+        reasoning_effort="high",
     )
     responses_payload = responses_provider._build_request_payload("mock instructions", "mock input", stream=False)
     cases.append(
@@ -4318,16 +4377,18 @@ async def _smoke_mock(start: float) -> dict[str, Any]:
             responses_provider._api_endpoint() == "https://relay.example.com/v1/responses"
             and responses_payload.get("input") == [{"role": "user", "content": "mock input"}]
             and "messages" not in responses_payload
-            and "tools" not in responses_payload,
+            and "tools" not in responses_payload
+            and responses_payload.get("reasoning") == {"effort": "high"}
+            and responses_provider._build_search_payload("i", "q", stream=False).get("tools") == [{"type": "web_search"}, {"type": "x_search"}],
             {"api_mode": "responses", "endpoint": responses_provider._api_endpoint()},
         )
     )
 
     main_fallback_attempts = [
-        _attempt("main_search", "xAI Responses", "error", time.time(), error_type="network_error", error="mock failure"),
-        _attempt("main_search", "OpenAI-compatible", "ok", time.time(), result_count=1),
+        _attempt("main_search", "OpenAI-compatible", "error", time.time(), error_type="network_error", error="mock failure", extra={"model": "mock-primary"}),
+        _attempt("main_search", "OpenAI-compatible", "ok", time.time(), result_count=1, extra={"model": "mock-fallback"}),
     ]
-    cases.append(_case("main_search fallback xai_to_openai_compatible", _fallback_used(main_fallback_attempts), {"provider_attempts": main_fallback_attempts}))
+    cases.append(_case("main_search fallback within compatible channel", _fallback_used(main_fallback_attempts), {"provider_attempts": main_fallback_attempts}))
 
     web_attempts = [
         _attempt("web_search", "grok-web-tools", "error", time.time(), error_type="network_error", error="mock failure"),
@@ -4376,7 +4437,7 @@ async def _smoke_mock(start: float) -> dict[str, Any]:
     }
     cases.append(_case("search sports current intent uses web reinforcement", sports_route["web_current_intent"], {"routing_decision": sports_route}))
 
-    strict_attempts = [_attempt("main_search", "xAI Responses", "ok", time.time(), result_count=1)]
+    strict_attempts = [_attempt("main_search", "OpenAI-compatible", "ok", time.time(), result_count=1)]
     strict_sources: list[dict[str, Any]] = []
     cases.append(
         _case(

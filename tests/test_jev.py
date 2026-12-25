@@ -91,25 +91,27 @@ def evidence(text, number):
     ({"substantive": 0.99, "contradicted": 0.9}, "contradicted_by_sources", "Search model answer contradicted its cited sources"),
 ])
 async def test_ordinary_search_rejects_model_answer_and_uses_web_fallback(monkeypatch, configured, answer_score, reason, message):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-test")
-    calls = scripted_jev(monkeypatch, [{"xai-responses:search"}], [], answer_score=answer_score)
+    calls = scripted_jev(monkeypatch, [{"openai-compatible:search"}], [], answer_score=answer_score)
     dispatched = []
 
     async def model_search(self, query, platform="", ctx=None):
-        dispatched.append("xai-responses")
+        dispatched.append("openai-compatible")
         return 'Model conclusion.\n\nsources([{"url":"https://example.org/source","title":"Source","description":"Source excerpt"}])'
 
     async def web_search(query, count):
         dispatched.append("tavily")
         return [hit("Retrieved web evidence")]
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model_search)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model_search)
     monkeypatch.setattr(service, "call_tavily_search", web_search)
     result = await service.search("Explain this subject")
 
     assert result["ok"]
-    assert dispatched == ["xai-responses", "tavily"]
+    assert dispatched == ["openai-compatible", "tavily"]
     assert result["provider"] == "tavily"
     assert "Model conclusion" not in result["content"]
     assert "Retrieved web evidence" in result["content"]
@@ -127,14 +129,16 @@ async def test_ordinary_search_rejects_model_answer_and_uses_web_fallback(monkey
 
 @pytest.mark.asyncio
 async def test_ordinary_search_keeps_model_answer_when_jev_check_fails(monkeypatch, configured):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    calls = scripted_jev(monkeypatch, [{"xai-responses:search"}], [],
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    calls = scripted_jev(monkeypatch, [{"openai-compatible:search"}], [],
                          answer_score=ProviderCallError("network_error", "Answer check unavailable"))
 
     async def model_search(self, query, platform="", ctx=None):
         return 'Model conclusion.\n\nsources([{"url":"https://example.org/source","title":"Source"}])'
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model_search)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model_search)
     result = await service.search("Explain this subject")
 
     assert result["ok"]
@@ -148,14 +152,16 @@ async def test_ordinary_search_keeps_model_answer_when_jev_check_fails(monkeypat
 
 @pytest.mark.asyncio
 async def test_research_does_not_check_model_answer(monkeypatch, configured):
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
-    calls = scripted_jev(monkeypatch, [{"xai-responses:search"}], [{"useful": 0.99, "sufficient": 0.95}],
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    calls = scripted_jev(monkeypatch, [{"openai-compatible:search"}], [{"useful": 0.99, "sufficient": 0.95}],
                          answer_score=AssertionError("research must not check model answers"))
 
     async def model_search(self, query, platform="", ctx=None):
         return 'Model conclusion.\n\nsources([{"url":"https://example.org/source","title":"Source"}])'
 
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model_search)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model_search)
     result = await run_loop("Explain this subject")
 
     assert result["ok"]
@@ -766,8 +772,9 @@ async def test_dedicated_synthesis_ignores_main_model_and_request_override(monke
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_KEY", "summary-secret")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_MODEL", "summary-model")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_MODE", api_mode)
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
-    monkeypatch.setenv("XAI_MODEL", "main-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "main-model")
     scripted_jev(monkeypatch, [{"exa:search"}], [{"useful": 0.95, "sufficient": 0.95}])
     requests = []
 
@@ -823,7 +830,8 @@ async def test_explicit_synthesis_runs_without_typesafe(monkeypatch):
 async def test_incomplete_dedicated_synthesis_never_calls_main_model(monkeypatch, configured):
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIZE", "true")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_MODEL", "summary-model")
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
     scripted_jev(monkeypatch, [{"exa:search"}], [{"useful": 0.95, "sufficient": 0.95}])
     calls = []
 
@@ -847,7 +855,8 @@ async def test_incomplete_dedicated_synthesis_never_calls_main_model(monkeypatch
 @pytest.mark.asyncio
 async def test_synthesis_failure_preserves_returned_evidence(monkeypatch, configured):
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIZE", "true")
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
     scripted_jev(monkeypatch, [{"exa:search"}], [{"useful": 0.95, "sufficient": 0.95}])
     model_calls = []
 
@@ -910,7 +919,6 @@ async def test_strict_filtering_cannot_replace_source_evidence_with_citations(mo
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,key_name,url_name", [
     ("openai-compatible", "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_API_URL"),
-    ("xai-responses", "XAI_API_KEY", "XAI_API_URL"),
 ])
 async def test_main_search_credential_change_and_reset_clear_jev_cooldown(monkeypatch, configured, provider, key_name, url_name):
     monkeypatch.setenv("SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS", "300")
@@ -922,8 +930,7 @@ async def test_main_search_credential_change_and_reset_clear_jev_cooldown(monkey
     async def rejected(self, query, platform="", ctx=None):
         raise ProviderCallError("auth_error", "Rejected credential")
 
-    provider_type = service.OpenAICompatibleSearchProvider if provider == "openai-compatible" else service.XAIResponsesSearchProvider
-    monkeypatch.setattr(provider_type, "search", rejected)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", rejected)
     failed = await run_loop("question", providers=provider)
 
     assert failed["ok"] is False
@@ -1027,9 +1034,11 @@ async def test_research_waits_for_search_model_past_straggler_grace(monkeypatch,
     from smart_search import jev_search
 
     monkeypatch.setattr(jev_search, "STRAGGLER_GRACE_SECONDS", 0.1)
-    monkeypatch.setenv("XAI_API_KEY", "xai-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
     monkeypatch.setenv("ZHIPU_API_KEY", "zhipu-secret")
-    scripted_jev(monkeypatch, [{"exa:search", "xai-responses:search", "zhipu:search"}], [{"useful": 0.95, "sufficient": 0.95}])
+    scripted_jev(monkeypatch, [{"exa:search", "openai-compatible:search", "zhipu:search"}], [{"useful": 0.95, "sufficient": 0.95}])
     cancelled = asyncio.Event()
 
     async def exa(*args, **kwargs):
@@ -1046,12 +1055,12 @@ async def test_research_waits_for_search_model_past_straggler_grace(monkeypatch,
             cancelled.set()
 
     monkeypatch.setattr(service, "exa_search", exa)
-    monkeypatch.setattr(service.XAIResponsesSearchProvider, "search", model_search)
+    monkeypatch.setattr(service.OpenAICompatibleSearchProvider, "search", model_search)
     monkeypatch.setattr(service, "zhipu_search", zhipu)
     result = await asyncio.wait_for(run_loop("question"), 5)
 
     statuses = {item["provider"]: item["status"] for item in result["provider_attempts"]}
-    assert statuses == {"exa": "ok", "xai-responses": "ok", "zhipu": "cancelled"}
+    assert statuses == {"exa": "ok", "openai-compatible": "ok", "zhipu": "cancelled"}
     assert cancelled.is_set()
 
 
@@ -1130,7 +1139,8 @@ async def test_doctor_checks_jev_without_requiring_a_main_model(monkeypatch, con
 @pytest.mark.asyncio
 async def test_doctor_checks_dedicated_synthesis_independently_of_main_model(monkeypatch, configured):
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIZE", "true")
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_URL", "https://summary.example.org/v1")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_KEY", "summary-secret")
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_MODEL", "summary-model")
@@ -1148,10 +1158,10 @@ async def test_doctor_checks_dedicated_synthesis_independently_of_main_model(mon
 
     result = await service.doctor()
     assert result["ok"]
-    assert probes == ["xai-responses", "jev-synthesis"]
+    assert probes == ["openai-compatible", "jev-synthesis"]
     assert result["jev_synthesis_connection_test"]["status"] == "ok"
     assert result["primary_connection_test"]["status"] == "ok"
-    assert set(result["main_search_connection_tests"]) == {"xai-responses"}
+    assert set(result["main_search_connection_tests"]) == {"openai-compatible"}
     assert "summary-secret" not in json.dumps(result)
 
 
@@ -1161,7 +1171,8 @@ async def test_doctor_checks_dedicated_synthesis_independently_of_main_model(mon
 ])
 async def test_doctor_rejects_missing_dedicated_synthesis_even_with_main_model(monkeypatch, configured, dedicated_model, expected_status):
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIZE", "true")
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
     if dedicated_model:
         monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_MODEL", dedicated_model)
 
@@ -1171,7 +1182,7 @@ async def test_doctor_rejects_missing_dedicated_synthesis_even_with_main_model(m
     assert not result["ok"] and result["error_type"] == "config_error"
     assert result["jev_synthesis_connection_test"]["status"] == expected_status
     assert result["primary_connection_test"]["status"] == "ok"
-    assert set(result["main_search_connection_tests"]) == {"xai-responses"}
+    assert set(result["main_search_connection_tests"]) == {"openai-compatible"}
 
 
 @pytest.mark.asyncio
@@ -1233,7 +1244,8 @@ async def test_auto_synthesis_judgment_failure_keeps_evidence(monkeypatch, confi
 @pytest.mark.parametrize("restriction", ["missing", "disabled", "provider_filter"])
 async def test_auto_synthesis_skips_without_an_allowed_synthesis_model(monkeypatch, configured, restriction):
     monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIZE", "auto")
-    monkeypatch.setenv("XAI_API_KEY", "main-secret")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "main-secret")
     if restriction != "missing":
         monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_KEY", "summary-secret")
         monkeypatch.setenv("SMART_SEARCH_JEV_SYNTHESIS_API_URL", "https://summary.example.org/v1")
@@ -1438,6 +1450,17 @@ async def test_preferred_provider_is_visible_and_breaks_equal_suitability_ties(m
     result = await service.route("React docs", mode="jev", allow_remote=True)
     assert result["selected_channels"][0]["provider"] == "context7"
     assert next(item for item in seen if item["provider"] == "context7")["preference_rank"] == 0
+
+
+def test_jev_preferred_provider_aliases_rank_the_canonical_channel(monkeypatch, configured):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.org/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "relay-model")
+    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "xai,grok")
+    channels = available_channels(service, "question", [])
+    primary = [item for item in channels if item["provider"] == "openai-compatible"]
+    assert primary
+    assert all(item["preference_rank"] == 0 for item in primary)
 
 
 @pytest.mark.asyncio

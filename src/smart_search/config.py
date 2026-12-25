@@ -17,12 +17,10 @@ _snapshot = ContextVar("smart_search_config_snapshot", default=None)
 class Config:
     _instance = None
     _SETUP_COMMAND = (
-        "Run `smart-search setup`, or configure XAI_API_KEY and/or "
-        "OPENAI_COMPATIBLE_API_URL plus OPENAI_COMPATIBLE_API_KEY, then run "
-        "`smart-search doctor --format json`."
+        "Run `smart-search setup`, or configure OPENAI_COMPATIBLE_API_URL and "
+        "OPENAI_COMPATIBLE_API_KEY, then run `smart-search doctor --format json`."
     )
-    _DEFAULT_MODEL = "grok-4-fast"
-    _DEFAULT_XAI_TOOLS = "web_search,x_search"
+    _DEFAULT_MODEL = ""
     _DEFAULT_OPENAI_COMPATIBLE_API_MODE = "chat-completions"
     _DEFAULT_VALIDATION_LEVEL = "balanced"
     _DEFAULT_FALLBACK_MODE = "auto"
@@ -34,11 +32,11 @@ class Config:
     _DEFAULT_PROVIDER_FAILURE_THRESHOLD = "2"
     _DEFAULT_INTENT_EMBEDDING_THRESHOLD = "0.74"
     _DEFAULT_INTENT_EMBEDDING_MARGIN = "0.05"
-    _ALLOWED_XAI_TOOLS = {"web_search", "x_search"}
-    _ALLOWED_XAI_REASONING_EFFORTS = {"none", "low", "medium", "high", "xhigh"}
+    _ALLOWED_OPENAI_COMPATIBLE_REASONING_EFFORTS = {"none", "low", "medium", "high", "xhigh"}
     _ALLOWED_OPENAI_COMPATIBLE_API_MODES = {"chat-completions", "responses"}
     # Responses tools the OpenAI-compatible channel may attach to search(); empty sends none.
-    _ALLOWED_OPENAI_COMPATIBLE_TOOLS = {"web_search", "web_search_preview"}
+    _ALLOWED_OPENAI_COMPATIBLE_TOOLS = {"web_search", "web_search_preview", "x_search"}
+    _WEB_SEARCH_TOOL_TYPES = {"web_search", "web_search_preview"}
     _BOOL_VALUES = {"true", "false", "1", "0", "yes", "no", "on", "off"}
     _TRUE_VALUES = {"true", "1", "yes", "on"}
     _ALLOWED_VALIDATION_LEVELS = {"fast", "balanced", "strict"}
@@ -52,7 +50,6 @@ class Config:
         "INTENT_ROUTER_TIMEOUT_SECONDS",
     }
     PROVIDER_ENABLED_KEYS: dict[str, str] = {
-        "xai-responses": "XAI_ENABLED",
         "openai-compatible": "OPENAI_COMPATIBLE_ENABLED",
         "context7": "CONTEXT7_ENABLED",
         "exa": "EXA_ENABLED",
@@ -71,18 +68,13 @@ class Config:
     }
     _CONFIG_KEYS = {
         "SMART_SEARCH_LANGUAGE",
-        "XAI_API_URL",
-        "XAI_API_KEY",
-        "XAI_MODEL",
-        "XAI_TOOLS",
-        "XAI_REASONING_EFFORT",
-        "XAI_STREAM",
         "OPENAI_COMPATIBLE_API_URL",
         "OPENAI_COMPATIBLE_API_KEY",
         "OPENAI_COMPATIBLE_MODEL",
         "OPENAI_COMPATIBLE_FALLBACK_MODELS",
         "OPENAI_COMPATIBLE_API_MODE",
         "OPENAI_COMPATIBLE_TOOLS",
+        "OPENAI_COMPATIBLE_REASONING_EFFORT",
         "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH",
         "OPENAI_COMPATIBLE_STREAM",
         "SMART_SEARCH_VALIDATION_LEVEL",
@@ -161,16 +153,17 @@ class Config:
     }
     _CONFIG_KEYS.update(JEV_DEFAULTS)
     _CONFIG_KEYS.update(PROVIDER_ENABLED_KEYS.values())
-    _LEGACY_CONFIG_KEYS: dict[str, str] = {}
+    _LEGACY_CONFIG_KEYS: dict[str, str] = {
+        "XAI_API_URL": "OPENAI_COMPATIBLE_API_URL",
+        "XAI_API_KEY": "OPENAI_COMPATIBLE_API_KEY",
+        "XAI_MODEL": "OPENAI_COMPATIBLE_MODEL",
+        "XAI_TOOLS": "OPENAI_COMPATIBLE_TOOLS",
+        "XAI_REASONING_EFFORT": "OPENAI_COMPATIBLE_REASONING_EFFORT",
+        "XAI_STREAM": "OPENAI_COMPATIBLE_STREAM",
+        "XAI_ENABLED": "OPENAI_COMPATIBLE_ENABLED",
+    }
     # Writing any of these invalidates the resolved-model cache.
     _MODEL_CACHE_KEYS = frozenset({
-        "XAI_API_URL",
-        "XAI_API_KEY",
-        "XAI_ENABLED",
-        "XAI_MODEL",
-        "XAI_TOOLS",
-        "XAI_REASONING_EFFORT",
-        "XAI_STREAM",
         "OPENAI_COMPATIBLE_API_URL",
         "OPENAI_COMPATIBLE_API_KEY",
         "OPENAI_COMPATIBLE_ENABLED",
@@ -178,6 +171,7 @@ class Config:
         "OPENAI_COMPATIBLE_FALLBACK_MODELS",
         "OPENAI_COMPATIBLE_API_MODE",
         "OPENAI_COMPATIBLE_TOOLS",
+        "OPENAI_COMPATIBLE_REASONING_EFFORT",
         "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH",
         "OPENAI_COMPATIBLE_STREAM",
         "SMART_SEARCH_VALIDATION_LEVEL",
@@ -297,6 +291,74 @@ class Config:
             _ = self.config_file
         return self._config_dir_source or "override"
 
+    @classmethod
+    def _normalize_legacy_xai_config(cls, data: dict) -> dict:
+        """Migrate legacy xAI values only where the canonical channel permits it."""
+        normalized = dict(data)
+        aliases = cls._LEGACY_CONFIG_KEYS
+        if not any(old in normalized for old in aliases):
+            return normalized
+        if "OPENAI_COMPATIBLE_API_KEY" in normalized or (
+            normalized.get("OPENAI_COMPATIBLE_ENABLED") not in (None, "")
+            and str(normalized["OPENAI_COMPATIBLE_ENABLED"]).strip().lower() not in cls._TRUE_VALUES
+        ):
+            for old_key in aliases:
+                normalized.pop(old_key, None)
+            return normalized
+        payload_keys = [key for key in aliases if key != "XAI_ENABLED"]
+        if not any(normalized.get(key) not in (None, "") for key in payload_keys):
+            for old_key in aliases:
+                normalized.pop(old_key, None)
+            return normalized
+        legacy_url = normalized.get("XAI_API_URL") or "https://api.x.ai/v1"
+        canonical_url = normalized.get("OPENAI_COMPATIBLE_API_URL")
+        if (
+            normalized.get("XAI_API_KEY") not in (None, "")
+            and canonical_url not in (None, "")
+            and str(canonical_url).strip().rstrip("/") != str(legacy_url).strip().rstrip("/")
+        ):
+            # Keep the old credential dormant rather than sending it to an endpoint
+            # the user configured for a different channel.
+            return normalized
+        for old_key, new_key in aliases.items():
+            old_value = normalized.get(old_key)
+            if old_key == "XAI_ENABLED" or old_value in (None, ""):
+                continue
+            if normalized.get(new_key) in (None, ""):
+                normalized[new_key] = old_value
+        legacy_enabled = normalized.get("XAI_ENABLED")
+        if legacy_enabled not in (None, "") and str(legacy_enabled).strip().lower() not in cls._TRUE_VALUES:
+            if normalized.get("OPENAI_COMPATIBLE_ENABLED") in (None, ""):
+                normalized["OPENAI_COMPATIBLE_ENABLED"] = "false"
+        if normalized.get("OPENAI_COMPATIBLE_API_URL") in (None, ""):
+            normalized["OPENAI_COMPATIBLE_API_URL"] = legacy_url
+        if normalized.get("OPENAI_COMPATIBLE_MODEL") in (None, ""):
+            normalized["OPENAI_COMPATIBLE_MODEL"] = normalized.get("XAI_MODEL") or "grok-4-fast"
+        if normalized.get("OPENAI_COMPATIBLE_TOOLS") in (None, ""):
+            normalized["OPENAI_COMPATIBLE_TOOLS"] = normalized.get("XAI_TOOLS") or "web_search,x_search"
+        # The retired xAI provider only spoke the Responses API; preserve that
+        # protocol when an old config file is read through the unified channel.
+        if normalized.get("OPENAI_COMPATIBLE_API_MODE") in (None, ""):
+            normalized["OPENAI_COMPATIBLE_API_MODE"] = "responses"
+        for old_key in aliases:
+            normalized.pop(old_key, None)
+        return normalized
+
+    @classmethod
+    def _resolved_environment(cls, saved: dict[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+        legacy_env = {key: os.environ[key] for key in cls._LEGACY_CONFIG_KEYS if key in os.environ}
+        canonical_env = {key: os.environ[key] for key in cls._CONFIG_KEYS if key in os.environ}
+        resolved = cls._normalize_legacy_xai_config({**legacy_env, **saved, **canonical_env})
+        without_legacy = cls._normalize_legacy_xai_config({**saved, **canonical_env})
+        values = {key: str(value) for key, value in resolved.items()
+                  if key in cls._CONFIG_KEYS and value is not None}
+        sources = {
+            key: "environment" if key in canonical_env or without_legacy.get(key) != value
+            else "config_file" if key in saved else "default"
+            for key, value in values.items()
+        }
+        return values, sources
+
     def _load_config_file(self, *, strict: bool = False) -> dict:
         try:
             with open(self.config_file, 'r', encoding='utf-8') as f:
@@ -305,7 +367,7 @@ class Config:
                     if strict:
                         raise ValueError(tr('配置文件不是 JSON 对象；请先修复，原文件未修改。'))
                     return {}
-                return data
+                return self._normalize_legacy_xai_config(data)
         except FileNotFoundError:
             return {}
         except (OSError, UnicodeError, json.JSONDecodeError):
@@ -331,8 +393,7 @@ class Config:
         if snapshot is not None:
             values = dict(snapshot["values"])
         else:
-            values = self.get_saved_config(masked=False)
-            values.update({key: os.environ[key] for key in self._CONFIG_KEYS if key in os.environ})
+            values, _ = self._resolved_environment(self.get_saved_config(masked=False))
         mode = values.get("SMART_SEARCH_INTENT_ROUTER", "").strip().lower()
         if mode in self._ALLOWED_INTENT_ROUTER_MODES:
             values["SMART_SEARCH_INTENT_ROUTER"] = normalize_router_mode(mode)
@@ -370,10 +431,8 @@ class Config:
                 data = {}
             saved = self.get_saved_config(masked=False, data=data if isinstance(data, dict) else {})
             revision = hashlib.sha256(raw).hexdigest() if raw is not None else None
-            resolved = dict(saved)
-            resolved.update({key: os.environ[key] for key in self._CONFIG_KEYS if key in os.environ})
-            sources = {key: "environment" if key in os.environ else "config_file" if key in saved else "default"
-                       for key in self._CONFIG_KEYS}
+            resolved, sources = self._resolved_environment(saved)
+            sources = {key: sources.get(key, "default") for key in self._CONFIG_KEYS}
         if not merge:
             resolved = {}
         resolved.update({key: str(value) for key, value in (values or {}).items()})
@@ -429,19 +488,9 @@ class Config:
         snapshot = _snapshot.get()
         if snapshot is not None:
             return snapshot["values"].get(key, default)
-        env_value = os.getenv(key)
-        if env_value is not None:
-            return env_value
-
         data = self._load_config_file()
-        value = data.get(key)
-        if value is None:
-            legacy_key = next((old for old, new in self._LEGACY_CONFIG_KEYS.items() if new == key), None)
-            if legacy_key:
-                value = data.get(legacy_key)
-        if value is None:
-            return default
-        return str(value)
+        resolved, _ = self._resolved_environment(self.get_saved_config(masked=False, data=data))
+        return resolved.get(key, default)
 
     def get_saved_config(self, masked: bool = True, *, data: dict | None = None) -> dict:
         if data is None:
@@ -450,10 +499,8 @@ class Config:
                 normalized = dict(snapshot["saved"])
                 return {key: self._mask_if_secret(key, value) for key, value in normalized.items()} if masked else normalized
             data = self._load_config_file()
+        data = self._normalize_legacy_xai_config(data)
         normalized: dict[str, str] = {}
-        for old_key, new_key in self._LEGACY_CONFIG_KEYS.items():
-            if old_key in data and new_key not in data:
-                normalized[new_key] = str(data[old_key])
         for key, value in data.items():
             if key in self._CONFIG_KEYS and value is not None:
                 normalized[key] = str(value)
@@ -465,18 +512,14 @@ class Config:
         snapshot = _snapshot.get()
         if snapshot is not None:
             return snapshot["sources"].get(key, "default")
-        if os.getenv(key) is not None:
-            return "environment"
         data = self._load_config_file()
-        if key in data:
-            return "config_file"
-        legacy_key = next((old for old, new in self._LEGACY_CONFIG_KEYS.items() if new == key), None)
-        if legacy_key and legacy_key in data:
-            return "config_file"
-        return "default"
+        _, sources = self._resolved_environment(self.get_saved_config(masked=False, data=data))
+        return sources.get(key, "default")
 
     def get_config_sources(self) -> dict[str, str]:
-        return {key: self.get_config_source(key) for key in sorted(self._CONFIG_KEYS)}
+        saved = self.get_saved_config(masked=False)
+        _, sources = self._resolved_environment(saved)
+        return {key: sources.get(key, "default") for key in sorted(self._CONFIG_KEYS)}
 
     def update_config_values(
         self,
@@ -502,7 +545,7 @@ class Config:
                 errors.append({"key": key, "error": tr('Unsupported config key: {0}', key)})
                 continue
             value = "" if raw_value is None else str(raw_value)
-            if key == "XAI_REASONING_EFFORT":
+            if key == "OPENAI_COMPATIBLE_REASONING_EFFORT":
                 value = value.strip().lower()
             try:
                 self._validate_config_value(key, value)
@@ -529,6 +572,9 @@ class Config:
                 config_data = self._load_config_file(strict=True)
                 for key, value in normalized_set.items():
                     config_data[key] = value
+                    for old_key, new_key in self._LEGACY_CONFIG_KEYS.items():
+                        if new_key == key:
+                            config_data.pop(old_key, None)
                 for key in normalized_unset:
                     config_data.pop(key, None)
                     for old_key, new_key in self._LEGACY_CONFIG_KEYS.items():
@@ -553,6 +599,15 @@ class Config:
                         )
                     except ValueError as e:
                         return {"ok": False, "errors": [{"key": "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH", "error": str(e)}],
+                                "saved": [], "unset": []}
+                if {"OPENAI_COMPATIBLE_REASONING_EFFORT", "OPENAI_COMPATIBLE_API_MODE"} & touched:
+                    try:
+                        self.check_openai_compatible_reasoning_mode(
+                            str(config_data.get("OPENAI_COMPATIBLE_REASONING_EFFORT") or ""),
+                            str(config_data.get("OPENAI_COMPATIBLE_API_MODE") or ""),
+                        )
+                    except ValueError as e:
+                        return {"ok": False, "errors": [{"key": "OPENAI_COMPATIBLE_REASONING_EFFORT", "error": str(e)}],
                                 "saved": [], "unset": []}
                 self._save_config_file(config_data)
         except OSError:
@@ -597,40 +652,15 @@ class Config:
 
     @property
     def retry_max_attempts(self) -> int:
-        return int(self._get_config_value("SMART_SEARCH_RETRY_MAX_ATTEMPTS", "3") or "3")
+        return self._positive_int_info("SMART_SEARCH_RETRY_MAX_ATTEMPTS", "3")[0]
 
     @property
     def retry_multiplier(self) -> float:
-        return float(self._get_config_value("SMART_SEARCH_RETRY_MULTIPLIER", "1") or "1")
+        return self._positive_float_info("SMART_SEARCH_RETRY_MULTIPLIER", "1")[0]
 
     @property
     def retry_max_wait(self) -> int:
-        return int(self._get_config_value("SMART_SEARCH_RETRY_MAX_WAIT", "10") or "10")
-
-    @property
-    def xai_api_url(self) -> str:
-        return self._get_config_value("XAI_API_URL", "https://api.x.ai/v1") or "https://api.x.ai/v1"
-
-    @property
-    def xai_api_key(self) -> str | None:
-        return self._get_config_value("XAI_API_KEY")
-
-    @property
-    def xai_model(self) -> str:
-        return self._get_config_value("XAI_MODEL") or self._base_model_value()
-
-    @property
-    def xai_tools_raw(self) -> str:
-        return self._get_config_value("XAI_TOOLS", self._DEFAULT_XAI_TOOLS) or self._DEFAULT_XAI_TOOLS
-
-    @property
-    def xai_reasoning_effort(self) -> str:
-        value = (self._get_config_value("XAI_REASONING_EFFORT", "") or "").strip().lower()
-        return self._validate_enum_value("XAI_REASONING_EFFORT", value, self._ALLOWED_XAI_REASONING_EFFORTS) if value else ""
-
-    @property
-    def xai_stream(self) -> bool:
-        return (self._get_config_value("XAI_STREAM", "false") or "false").lower() in ("true", "1", "yes")
+        return self._positive_int_info("SMART_SEARCH_RETRY_MAX_WAIT", "10")[0]
 
     @property
     def openai_compatible_api_url(self) -> str | None:
@@ -680,6 +710,28 @@ class Config:
         return self._get_config_value("OPENAI_COMPATIBLE_TOOLS", "") or ""
 
     @property
+    def openai_compatible_reasoning_effort(self) -> str:
+        value = (self._get_config_value("OPENAI_COMPATIBLE_REASONING_EFFORT", "") or "").strip().lower()
+        if not value:
+            return ""
+        value = self._validate_enum_value(
+            "OPENAI_COMPATIBLE_REASONING_EFFORT",
+            value,
+            self._ALLOWED_OPENAI_COMPATIBLE_REASONING_EFFORTS,
+        )
+        self.check_openai_compatible_reasoning_mode(value, self._get_config_value("OPENAI_COMPATIBLE_API_MODE", "") or "")
+        return value
+
+    def check_openai_compatible_reasoning_mode(self, reasoning_effort: str, api_mode: str) -> None:
+        """Reasoning effort is a Responses request option; reject it where it would be dropped."""
+        reasoning = str(reasoning_effort or "").strip().lower()
+        if reasoning and (api_mode or self._DEFAULT_OPENAI_COMPATIBLE_API_MODE).strip().lower() != "responses":
+            raise ValueError(tr(
+                'OPENAI_COMPATIBLE_REASONING_EFFORT only works with OPENAI_COMPATIBLE_API_MODE=responses. '
+                'Set the API mode to responses, or clear OPENAI_COMPATIBLE_REASONING_EFFORT.'
+            ))
+
+    @property
     def openai_compatible_tools(self) -> list[str]:
         """Tools attached to Responses search(); raises when they could never be sent."""
         tools = self.parse_openai_compatible_tools(self.openai_compatible_tools_raw)
@@ -705,7 +757,7 @@ class Config:
         return raw.strip().lower() in self._TRUE_VALUES
 
     def check_openai_compatible_web_search_policy(self, require_raw: str, tools_raw: str, api_mode: str) -> None:
-        """Requiring a web search is only provable when search() sends a web_search tool."""
+        """Requiring a web search is only provable when search() sends a web-search tool."""
         require = str(require_raw or "").strip().lower()
         if not require:
             return
@@ -713,10 +765,10 @@ class Config:
         if require not in self._TRUE_VALUES:
             return
         tools, _ = self._split_tool_list(tools_raw, self._ALLOWED_OPENAI_COMPATIBLE_TOOLS)
-        if not tools or (api_mode or self._DEFAULT_OPENAI_COMPATIBLE_API_MODE).strip().lower() != "responses":
+        if not any(tool in self._WEB_SEARCH_TOOL_TYPES for tool in tools) or (api_mode or self._DEFAULT_OPENAI_COMPATIBLE_API_MODE).strip().lower() != "responses":
             raise ValueError(tr(
                 'OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH=true needs OPENAI_COMPATIBLE_API_MODE=responses and '
-                'OPENAI_COMPATIBLE_TOOLS=web_search (or web_search_preview). Set both, or turn '
+                'OPENAI_COMPATIBLE_TOOLS containing web_search or web_search_preview. Set both, or turn '
                 'OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH off.'
             ))
 
@@ -733,14 +785,6 @@ class Config:
             elif tool not in tools:
                 tools.append(tool)
         return tools, invalid
-
-    def parse_xai_tools(self, raw: str | None = None) -> list[str]:
-        tools, invalid = self._split_tool_list(raw or self.xai_tools_raw, self._ALLOWED_XAI_TOOLS)
-        if invalid:
-            allowed = ", ".join(sorted(self._ALLOWED_XAI_TOOLS))
-            invalid_text = ", ".join(invalid)
-            raise ValueError(tr('Invalid XAI_TOOLS: {0}. Supported values: {1}', invalid_text, allowed))
-        return tools
 
     def parse_openai_compatible_tools(self, raw: str | None) -> list[str]:
         tools, invalid = self._split_tool_list(raw or "", self._ALLOWED_OPENAI_COMPATIBLE_TOOLS)
@@ -826,11 +870,12 @@ class Config:
         if key == "OPENAI_COMPATIBLE_API_MODE":
             self._validate_enum_value(key, value, self._ALLOWED_OPENAI_COMPATIBLE_API_MODES)
             return
-        if key == "XAI_TOOLS":
-            self.parse_xai_tools(value or self._DEFAULT_XAI_TOOLS)
-            return
         if key == "OPENAI_COMPATIBLE_TOOLS":
             self.parse_openai_compatible_tools(value)
+            return
+        if key == "OPENAI_COMPATIBLE_REASONING_EFFORT":
+            if str(value).strip():
+                self._validate_enum_value(key, value, self._ALLOWED_OPENAI_COMPATIBLE_REASONING_EFFORTS)
             return
         # Every getter below falls back to its default on an empty value, so an
         # empty string is how a key is cleared rather than a value to check.
@@ -840,8 +885,7 @@ class Config:
             self._validate_enum_value(key, value, {"true", "false", "1", "0", "yes", "no", "on", "off"})
             return
         enum_allowed = {
-            "XAI_REASONING_EFFORT": self._ALLOWED_XAI_REASONING_EFFORTS,
-            "XAI_STREAM": {"true", "false", "1", "0", "yes", "no"},
+            "OPENAI_COMPATIBLE_STREAM": {"true", "false", "1", "0", "yes", "no"},
             "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH": self._BOOL_VALUES,
             "SMART_SEARCH_VALIDATION_LEVEL": self._ALLOWED_VALIDATION_LEVELS,
             "SMART_SEARCH_FALLBACK_MODE": self._ALLOWED_FALLBACK_MODES,
@@ -855,9 +899,9 @@ class Config:
             if parsed < 0.0 or parsed > 1.0:
                 raise ValueError(tr('Invalid {0}: {1}. Expected a number between 0 and 1.', key, value))
         elif key in self._PLAIN_FLOAT_KEYS:
-            self._parse_plain_float_value(key, value)
+            self._parse_positive_float_value(key, value)
         elif key in self._PLAIN_INT_KEYS:
-            self._parse_plain_int_value(key, value)
+            self._parse_positive_int_value(key, value)
 
     @staticmethod
     def _parse_plain_float_value(key: str, raw_value: object) -> float:
@@ -1028,7 +1072,7 @@ class Config:
 
     def provider_enabled(self, provider: str) -> bool:
         if provider == "main-search":
-            return any(self.provider_enabled(item) for item in ("xai-responses", "openai-compatible"))
+            return self.provider_enabled("openai-compatible")
         key = self.provider_enabled_key(provider)
         if not key:
             return True
@@ -1299,14 +1343,8 @@ class Config:
             except ValueError as exc:
                 config_parameter_errors.append(str(exc))
             jev_info[key] = self._mask_if_secret(key, str(value)) if "KEY" in key else value
-        xai_reasoning_effort = self._get_config_value("XAI_REASONING_EFFORT", "")
-        try:
-            xai_reasoning_effort = self.xai_reasoning_effort
-        except ValueError as exc:
-            config_parameter_errors.append(str(exc))
-        xai_configured = self.provider_enabled("xai-responses") and bool(self.xai_api_key)
         openai_configured = self.provider_enabled("openai-compatible") and bool(self.openai_compatible_api_url and self.openai_compatible_api_key)
-        explicit_main_configured = xai_configured or openai_configured
+        explicit_main_configured = openai_configured
         if explicit_main_configured:
             config_status = tr('ok: 配置完整')
         else:
@@ -1349,6 +1387,12 @@ class Config:
             openai_compatible_tools_error = str(exc)
             if not openai_compatible_api_mode_error:
                 config_parameter_errors.append(str(exc))
+        openai_compatible_reasoning_effort = self._get_config_value("OPENAI_COMPATIBLE_REASONING_EFFORT", "") or ""
+        try:
+            openai_compatible_reasoning_effort = self.openai_compatible_reasoning_effort
+        except ValueError as exc:
+            if not openai_compatible_api_mode_error:
+                config_parameter_errors.append(str(exc))
         openai_compatible_require_web_search_raw = self._get_config_value("OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH", "") or ""
         openai_compatible_require_web_search = openai_compatible_require_web_search_raw.strip().lower() in self._TRUE_VALUES
         try:
@@ -1357,9 +1401,7 @@ class Config:
             if not openai_compatible_api_mode_error and not openai_compatible_tools_error:
                 config_parameter_errors.append(str(exc))
         primary_api_mode = tr('未配置')
-        if xai_configured:
-            primary_api_mode = "xai-responses"
-        elif openai_configured:
+        if openai_configured:
             primary_api_mode = openai_compatible_api_mode
         search_timeout, search_timeout_error = self._positive_float_info(
             "SMART_SEARCH_TIMEOUT_SECONDS",
@@ -1393,18 +1435,13 @@ class Config:
         return {
             **jev_info,
             **{key: self.provider_enabled(provider) for provider, key in self.PROVIDER_ENABLED_KEYS.items()},
-            "XAI_API_URL": self.xai_api_url,
-            "XAI_API_KEY": self._mask_api_key(self.xai_api_key) if self.xai_api_key else tr('未配置'),
-            "XAI_MODEL": self.xai_model,
-            "XAI_TOOLS": self.xai_tools_raw,
-            "XAI_REASONING_EFFORT": xai_reasoning_effort,
-            "XAI_STREAM": self.xai_stream,
             "OPENAI_COMPATIBLE_API_URL": self.openai_compatible_api_url or tr('未配置'),
             "OPENAI_COMPATIBLE_API_KEY": self._mask_api_key(self.openai_compatible_api_key) if self.openai_compatible_api_key else tr('未配置'),
             "OPENAI_COMPATIBLE_MODEL": self.openai_compatible_model,
             "OPENAI_COMPATIBLE_FALLBACK_MODELS": ",".join(self.openai_compatible_fallback_models),
             "OPENAI_COMPATIBLE_API_MODE": openai_compatible_api_mode,
             "OPENAI_COMPATIBLE_TOOLS": openai_compatible_tools,
+            "OPENAI_COMPATIBLE_REASONING_EFFORT": openai_compatible_reasoning_effort,
             "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH": openai_compatible_require_web_search,
             "OPENAI_COMPATIBLE_STREAM": self.openai_compatible_stream,
             "SMART_SEARCH_VALIDATION_LEVEL": validation_level,

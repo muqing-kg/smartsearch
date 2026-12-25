@@ -23,7 +23,7 @@ if (!args['profile-dir'] || !args.mock) {
 
 const profileDir = path.resolve(args['profile-dir'])
 const mockPath = path.resolve(args.mock)
-const entryPath = path.join(profileDir, 'node_modules', '@konbakuyomu', 'smart-search-dsh', 'index.js')
+const entryPath = path.join(profileDir, 'node_modules', '@muqing-kg', 'smart-search-dsh', 'index.js')
 assert.ok(fs.existsSync(entryPath), `Installed bundle entry was not found: ${entryPath}`)
 assert.ok(fs.existsSync(mockPath), `Mock Smart Search program was not found: ${mockPath}`)
 
@@ -32,8 +32,34 @@ assert.equal(bundle.name, 'smart-search-dsh')
 assert.deepEqual(bundle.inject, ['tools'])
 
 const registered = []
+const disposed = []
+const managerRoutes = []
+let effectDisposer
 await bundle.apply(
-  { tools: { register: (tool) => registered.push(tool) } },
+  {
+    tools: {
+      register: (tool) => {
+        registered.push(tool)
+        return () => disposed.push(tool.name)
+      },
+    },
+    inject: (names, callback) => {
+      assert.deepEqual(names, ['webServer'])
+      return callback({
+        get: (key) => key === 'webServer' ? {
+          register: (route) => {
+            assert.equal(route.kind, 'prefix')
+            assert.equal(route.path, '/api/smart-search')
+            managerRoutes.push(route.path)
+            return () => managerRoutes.push('disposed')
+          },
+        } : undefined,
+      })
+    },
+    effect: (callback) => {
+      effectDisposer = callback()
+    },
+  },
   {
     executable: process.execPath,
     executableArgs: [mockPath],
@@ -55,6 +81,22 @@ assert.deepEqual(
     'smart_search_zhipu_search',
     'smart_search_context7_docs',
     'smart_search_doctor',
+    'smart_search_exa_similar',
+    'smart_search_zhipu_mcp_search',
+    'smart_search_zhipu_mcp_reader',
+    'smart_search_zhipu_mcp_search_doc',
+    'smart_search_zhipu_mcp_repo_structure',
+    'smart_search_zhipu_mcp_read_file',
+    'smart_search_anysearch_domains',
+    'smart_search_anysearch_search',
+    'smart_search_anysearch_extract',
+    'smart_search_anysearch_batch',
+    'smart_search_sciverse_catalog',
+    'smart_search_sciverse_search',
+    'smart_search_sciverse_semantic',
+    'smart_search_sciverse_read',
+    'smart_search_sciverse_relations',
+    'smart_search_context7_library',
   ],
 )
 
@@ -71,14 +113,21 @@ const doctorResult = await doctorTool.execute({}, { signal: new AbortController(
 assert.equal(doctorResult.ok, true)
 assert.equal(doctorResult.result.command, 'doctor')
 
-// Exercise every registered tool, including Context7's two positional inputs.
+// Exercise every registered tool through the installed bundle and its packaged catalog.
+const samples = {
+  query: 'Python asyncio docs', queries: ['Python asyncio docs', 'Python typing docs'],
+  url: 'https://example.com/docs', library_id: '/python/cpython', repo: 'python/cpython',
+  path: 'README.rst', name: 'Python', doc_id: 'paper-123', unique_id: 'unique-123',
+}
 for (const tool of registered) {
-  const input = tool.name.endsWith('_doctor') ? {}
-    : /_(fetch|map)$/.test(tool.name) ? { url: 'https://example.com/docs' }
-    : { query: 'Python asyncio docs',
-        ...(tool.name.endsWith('_context7_docs') ? { library_id: '/python/cpython' } : {}),
-        ...(/_(deep|research)$/.test(tool.name) ? { budget: 'quick' } : {}) }
+  const input = {}
+  for (const name of tool.parameters.required ?? []) input[name] = samples[name]
+  if (tool.name.endsWith('_deep') || tool.name.endsWith('_research')) input.budget = 'quick'
   const value = await tool.execute(input, { signal: new AbortController().signal })
   assert.equal(value.ok, true, `Installed tool failed: ${tool.name}`)
 }
-console.log(JSON.stringify({ ok: true, registeredTools: registered.map((tool) => tool.name) }))
+assert.equal(typeof effectDisposer, 'function')
+effectDisposer()
+assert.deepEqual(disposed, [...registered].reverse().map((tool) => tool.name))
+assert.deepEqual(managerRoutes, ['/api/smart-search'])
+console.log(JSON.stringify({ ok: true, registeredTools: registered.map((tool) => tool.name), managementRoute: managerRoutes[0] }))

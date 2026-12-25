@@ -65,6 +65,25 @@ final class ProtocolModelTests: XCTestCase {
         XCTAssertTrue(command.fields[1].isAdvanced)
     }
 
+    func testNargsOptionGroupsValuesAfterOneFlag() throws {
+        let payload = Data("""
+        {"id":"exa-search","label":"Exa","description":"","experimental":false,"fields":[
+          {"name":"include_domains","label":"Include","help":"","flags":["--include-domains"],"kind":"text","choices":[],"required":false,"multiple":true,"nargs":"+","advanced":true},
+          {"name":"param","label":"Param","help":"","flags":["--param"],"kind":"text","choices":[],"required":false,"multiple":true,"advanced":true}
+        ]}
+        """.utf8)
+        let command = try XCTUnwrap(CommandCatalogEntry(try JSONDecoder().decode(JSONValue.self, from: payload)))
+
+        XCTAssertEqual(
+            CommandArgumentBuilder.arguments(
+                for: command,
+                values: ["include_domains": "openai.com\nanthropic.com", "param": "a=1\nb=2"],
+                booleans: [:]
+            ),
+            ["--include-domains", "openai.com", "anthropic.com", "--param", "a=1", "--param", "b=2"]
+        )
+    }
+
     func testSensitiveOutputIsRedactedBeforeCopyOrExport() {
         let value: JSONValue = .object([
             "answer": .string("safe"),

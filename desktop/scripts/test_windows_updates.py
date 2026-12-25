@@ -7,13 +7,11 @@ import functools
 import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import threading
-import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
