@@ -2487,6 +2487,35 @@ async def test_diagnose_openai_compatible_reports_missing_config(monkeypatch, tm
 
 
 @pytest.mark.asyncio
+async def test_diagnose_defaults_to_configured_search_budget(monkeypatch):
+    async def fake_web(*args, **kwargs):
+        return {"name": "web", "status": "ok", "message": "ok", "has_content": True}
+
+    async def fake_models(*args):
+        return []
+
+    async def fake_quick(*args, **kwargs):
+        return {"status": "ok", "message": "ok", "response_time_ms": 1.0}
+
+    async def fake_probe(*args, timeout_seconds, **kwargs):
+        assert timeout_seconds == 275.0
+        return {"name": "probe", "status": "ok", "message": "ok", "has_content": True}
+
+    monkeypatch.setattr(service, "_probe_openai_compatible_web_search", fake_web)
+    monkeypatch.setattr(service, "fetch_available_models", fake_models)
+    monkeypatch.setattr(service, "_test_openai_compatible_primary", fake_quick)
+    monkeypatch.setattr(service, "_probe_openai_compatible_search_shape", fake_probe)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_URL", "https://relay.example.com/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "relay-test-secret")
+    monkeypatch.setenv("SMART_SEARCH_TIMEOUT_SECONDS", "275")
+
+    result = await service.diagnose_openai_compatible()
+
+    assert result["ok"] is True
+    assert result["timeout_seconds"] == 275.0
+
+
+@pytest.mark.asyncio
 async def test_diagnose_openai_compatible_timeout_after_quick_chat(monkeypatch):
     async def fake_web(*args, **kwargs):
         return {"name": "联网搜索能力", "status": "ok", "message": "返回 1 个来源", "has_content": True}
@@ -3100,7 +3129,7 @@ async def test_jina_doctor_reports_readerlm_without_key_as_config_error(monkeypa
 @pytest.mark.asyncio
 async def test_call_jina_reader_decodes_provider_json(monkeypatch):
     class FakeJinaReaderProvider:
-        def __init__(self, reader_api_url, api_key, respond_with, timeout):
+        def __init__(self, reader_api_url, api_key, respond_with, timeout, proxy=None):
             pass
 
         async def fetch(self, url):

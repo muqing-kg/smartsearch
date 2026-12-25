@@ -772,7 +772,7 @@
 用法：smart-search research [-h] [--lang {auto,zh,en}]
                          [--budget {quick,standard,deep}]
                          [--evidence-dir EVIDENCE_DIR] [--fallback {auto,off}]
-                         [--stream | --no-stream]
+                         [--compact] [--stream | --no-stream]
                          [--format {json,markdown,content}] [--output OUTPUT]
                          query
 
@@ -785,13 +785,15 @@
   --budget {quick,standard,deep}
   --evidence-dir EVIDENCE_DIR
   --fallback {auto,off}
+  --compact             Omit raw evidence excerpts from stdout; full reports
+                        remain in the evidence directory.
   --stream              Use stream=true for OpenAI-compatible main search.
   --no-stream           Force stream=false for OpenAI-compatible main search.
   --format {json,markdown,content}
   --output OUTPUT       将渲染后的输出写入文件。
 ```
 
-解析器默认值：`--budget` = `deep`; `--evidence-dir` = ``; `--fallback` = `auto`; `--no-stream` = `True`; `--format` = `json`; `--output` = ``.
+解析器默认值：`--budget` = `deep`; `--evidence-dir` = ``; `--fallback` = `auto`; `--compact` = `False`; `--no-stream` = `True`; `--format` = `json`; `--output` = ``.
 
 ## `smart-search smoke`
 
@@ -846,12 +848,13 @@
 选项:
   -h, --help            显示此帮助并退出
   --lang {auto,zh,en}   本次调用的界面语言，不改变已保存的偏好。
-  --timeout SECONDS     每次搜索形态探测的超时秒数。
+  --timeout SECONDS     Per search-shape probe timeout in seconds (default:
+                        configured search timeout).
   --format {json,markdown}
   --output OUTPUT       将渲染后的输出写入文件。
 ```
 
-解析器默认值：`--timeout` = `30`; `--format` = `markdown`; `--output` = ``.
+解析器默认值：`--format` = `markdown`; `--output` = ``.
 
 ## `smart-search model`
 

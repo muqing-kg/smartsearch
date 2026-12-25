@@ -69,13 +69,18 @@ async def _post_json(api_url: str, api_key: str, body: dict[str, Any], read_time
 
 
 def _normalize_search_result(item: dict[str, Any]) -> dict[str, Any]:
+    highlights = item.get("highlights")
+    highlight = next(
+        (part.strip() for part in highlights if isinstance(part, str) and part.strip()),
+        "",
+    ) if isinstance(highlights, list) else ""
     out: dict[str, Any] = {
         "title": item.get("title") or "",
         "url": item.get("url") or "",
-        "description": item.get("excerpt") or item.get("snippet") or "",
+        "description": item.get("excerpt") or item.get("snippet") or highlight,
         "provider": "specstream",
     }
-    site_name = item.get("source") or ""
+    site_name = item.get("source") or item.get("site") or ""
     if site_name:
         out["source"] = site_name
     published = item.get("published") or ""
@@ -119,7 +124,10 @@ class SpecStreamSearchProvider(BaseSearchProvider):
                     "parse_error",
                     source_message("SpecStream search response is not a JSON object"),
                 )
+            data = payload.get("data")
             sources = payload.get("sources")
+            if not isinstance(sources, list) and isinstance(data, dict):
+                sources = data.get("sources")
             if not isinstance(sources, list):
                 raise ProviderCallError(
                     "parse_error",
@@ -184,7 +192,10 @@ class SpecStreamFetchProvider:
                     "parse_error",
                     source_message("SpecStream extract response is not a JSON object"),
                 )
+            data = payload.get("data")
             results = payload.get("results")
+            if not isinstance(results, list) and isinstance(data, dict):
+                results = data.get("results")
             if not isinstance(results, list) or not results:
                 raise ProviderCallError(
                     "provider_error",
@@ -201,6 +212,13 @@ class SpecStreamFetchProvider:
                 raise ProviderCallError(
                     "provider_error",
                     str(first.get("error") or "SpecStream extract failed"),
+                    additional_secrets=(self.api_key,),
+                )
+            status = first.get("status")
+            if isinstance(status, str) and status.strip() and status.strip().lower() not in {"ok", "success"}:
+                raise ProviderCallError(
+                    "provider_error",
+                    str(first.get("error") or f"SpecStream extract status: {status}"),
                     additional_secrets=(self.api_key,),
                 )
             content = first.get("markdown") or first.get("text")

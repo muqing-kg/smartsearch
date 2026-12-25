@@ -24,7 +24,8 @@ _FIELD_LABELS = {"query": "问题或关键词", "queries": "问题列表（每�
                  "budget": "研究深度", "timeout": "超时（秒）", "model": "模型",
                  "evidence_dir": "研究证据目录", "ref": "分支或版本", "count": "结果数量", "num_results": "结果数量",
                  "router_mode": "路由方式", "validation": "来源要求", "fallback": "回退策略", "providers": "服务商筛选",
-                 "extra_sources": "结果数量", "stream": "启用流式请求", "no_stream": "禁用流式请求", "remote": "允许远程路由判断"}
+                 "extra_sources": "结果数量", "stream": "启用流式请求", "no_stream": "禁用流式请求", "remote": "允许远程路由判断",
+                 "compact": "精简输出"}
 
 
 # argparse help strings are written for `--help` and are English. Reflecting them
@@ -89,6 +90,7 @@ _FIELD_HELP = {
     "extra_sources": "本轮向选中渠道请求的结果条数，不增加检索渠道。",
     "stream": "对 OpenAI 兼容接口启用流式请求。部分服务只有流式下才肯长时间思考。",
     "no_stream": "对 OpenAI 兼容接口禁用流式请求。",
+    "compact": "不向命令行输出原始证据摘录；完整报告仍保存在证据目录。",
     # 实验性命令的高级参数
     "authors": "作者名，多个用英文逗号分隔。",
     "journals": "期刊或来源名，多个用英文逗号分隔。",

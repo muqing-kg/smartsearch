@@ -812,6 +812,7 @@ async def test_context7_no_relevant_snippets_is_empty_and_uses_fallback(monkeypa
 
     client = httpx.AsyncClient
     monkeypatch.setattr("smart_search.providers.context7.httpx.AsyncClient", lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs))
+    monkeypatch.setattr(service, "system_proxy_for", lambda url: None)
     monkeypatch.setattr(service, "exa_search", exa)
     result = await service.search("React API docs")
 

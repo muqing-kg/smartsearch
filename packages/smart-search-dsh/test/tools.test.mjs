@@ -141,7 +141,7 @@ test('research tool passes --budget when provided', async () => {
 
   assert.equal(result.ok, true)
   assert.equal(result.result.command, 'research')
-  assert.deepEqual(result.result.args, ['--budget', 'deep', '--format', 'json'])
+  assert.deepEqual(result.result.args, ['--compact', '--budget', 'deep', '--format', 'json'])
 })
 
 test('map tool rejects non-HTTP URLs', async () => {
@@ -210,7 +210,10 @@ for (const command of ['deep', 'research']) {
     for (const budget of ['quick', 'standard', 'deep']) {
       const result = await tool.execute({ query: 'Python async', budget }, {})
       assert.equal(result.ok, true)
-      assert.deepEqual(result.result.args, ['--budget', budget, '--format', 'json'])
+      const expectedArgs = command === 'research'
+        ? ['--compact', '--budget', budget, '--format', 'json']
+        : ['--budget', budget, '--format', 'json']
+      assert.deepEqual(result.result.args, expectedArgs)
     }
     const result = await tool.execute({ query: 'Python async', budget: 'light' }, {})
     assert.equal(result.error.code, 'SMART_SEARCH_INVALID_INPUT')

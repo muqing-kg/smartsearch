@@ -18,6 +18,23 @@ from smart_search.jev_search import ChannelExecutor, search
 URL = "https://e.org/paper"
 
 
+def test_research_can_omit_raw_evidence_from_result(monkeypatch, tmp_path):
+    async def fake_search(*args, **kwargs):
+        return {
+            "ok": True,
+            "final_answer": "answer",
+            "evidence_dir": str(tmp_path),
+            "evidence_items": [{"content": "large raw excerpt"}],
+        }
+
+    monkeypatch.setattr(service.jev_search, "search", fake_search)
+    compact = asyncio.run(service.research("question", budget="quick", include_evidence=False))
+    full = asyncio.run(service.research("question", budget="quick"))
+
+    assert compact == {"ok": True, "final_answer": "answer", "evidence_dir": str(tmp_path)}
+    assert full["evidence_items"] == [{"content": "large raw excerpt"}]
+
+
 def configure_readers(monkeypatch, *, firecrawl=True):
     monkeypatch.setenv("TAVILY_API_KEY", "test-tavily")
     if firecrawl:

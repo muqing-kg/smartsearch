@@ -37,9 +37,10 @@ def _normalize_library(item: dict[str, Any]) -> dict[str, Any]:
 
 
 class Context7Provider(BaseSearchProvider):
-    def __init__(self, api_url: str, api_key: str, timeout: float = 30.0):
+    def __init__(self, api_url: str, api_key: str, timeout: float = 30.0, proxy: str | None = None):
         super().__init__(api_url.rstrip("/"), api_key)
         self.timeout = timeout
+        self.proxy = proxy
 
     def get_provider_name(self) -> str:
         return "Context7"
@@ -96,7 +97,8 @@ class Context7Provider(BaseSearchProvider):
             elapsed_ms = round((time.time() - start_time) * 1000, 2)
             snippets = data.get("codeSnippets", []) if isinstance(data, dict) else []
             info = data.get("infoSnippets", []) if isinstance(data, dict) else []
-            content = json.dumps(data, ensure_ascii=False) if isinstance(data, dict) else str(data)
+            raw_content = data.get("content") if isinstance(data, dict) else data
+            content = raw_content if isinstance(raw_content, str) else json.dumps(data, ensure_ascii=False)
             output = {
                 "ok": True,
                 "library_id": library_id,
@@ -132,7 +134,10 @@ class Context7Provider(BaseSearchProvider):
 
     async def _get_with_retry(self, endpoint: str) -> Any:
         timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
+        client_options = {"timeout": timeout, "follow_redirects": True, "verify": config.ssl_verify_enabled}
+        if self.proxy:
+            client_options["proxy"] = self.proxy
+        async with httpx.AsyncClient(**client_options) as client:
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(config.retry_max_attempts + 1),
                 wait=wait_random_exponential(multiplier=config.retry_multiplier, max=config.retry_max_wait),

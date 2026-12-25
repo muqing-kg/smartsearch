@@ -2608,12 +2608,10 @@ async def _run_async_impl(args: argparse.Namespace) -> int:
         )
         return _print_result("deep", data, args.format, args.output)
     if args.command == "research":
+        research_kwargs = {"include_evidence": False} if args.compact else {}
         data = await service.research(
-            args.query,
-            budget=args.budget,
-            evidence_dir=args.evidence_dir,
-            fallback=args.fallback,
-            stream=args.stream,
+            args.query, budget=args.budget, evidence_dir=args.evidence_dir,
+            fallback=args.fallback, stream=args.stream, **research_kwargs,
         )
         return _print_result("research", data, args.format, args.output)
     if args.command == "smoke":
@@ -2624,7 +2622,8 @@ async def _run_async_impl(args: argparse.Namespace) -> int:
         return _print_result("doctor", data, args.format, args.output)
     if args.command == "diagnose":
         if args.diagnose_target == "openai-compatible":
-            data = await service.diagnose_openai_compatible(timeout_seconds=args.timeout)
+            options = {} if args.timeout is None else {"timeout_seconds": args.timeout}
+            data = await service.diagnose_openai_compatible(**options)
             return _print_result("diagnose", data, args.format, args.output)
         return _print_result(
             "diagnose",
@@ -3331,6 +3330,10 @@ def build_parser() -> argparse.ArgumentParser:
     research_parser.add_argument("--budget", choices=["quick", "standard", "deep"], default="deep")
     research_parser.add_argument("--evidence-dir", default="")
     research_parser.add_argument("--fallback", choices=["auto", "off"], default="auto")
+    research_parser.add_argument(
+        "--compact", action="store_true",
+        help="Omit raw evidence excerpts from stdout; full reports remain in the evidence directory.",
+    )
     _add_stream_args(research_parser)
     _add_format_args(research_parser)
 
@@ -3358,7 +3361,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diagnose_parser.set_defaults(command="diagnose")
     diagnose_parser.add_argument("diagnose_target", choices=["openai-compatible"])
-    diagnose_parser.add_argument("--timeout", type=float, default=30, metavar="SECONDS", help="Per search-shape probe timeout in seconds.")
+    diagnose_parser.add_argument("--timeout", type=float, default=None, metavar="SECONDS", help="Per search-shape probe timeout in seconds (default: configured search timeout).")
     diagnose_parser.add_argument("--format", choices=["json", "markdown"], default="markdown")
     diagnose_parser.add_argument("--output", default="", help="Write rendered output to a file.")
 

@@ -149,6 +149,31 @@ async def test_context7_provider_normalizes_library_results(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_context7_provider_passes_explicit_system_proxy(monkeypatch):
+    options = {}
+
+    class ProxyClient:
+        def __init__(self, **kwargs):
+            options.update(kwargs)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, endpoint, headers):
+            return httpx.Response(200, json=[{"id": "/reactjs/react.dev"}], request=httpx.Request("GET", endpoint))
+
+    monkeypatch.setattr("smart_search.providers.context7.httpx.AsyncClient", ProxyClient)
+
+    data = json.loads(await Context7Provider("https://context7.com", "key", proxy="http://127.0.0.1:7890").library("react"))
+
+    assert data["ok"] is True
+    assert options["proxy"] == "http://127.0.0.1:7890"
+
+
+@pytest.mark.asyncio
 async def test_context7_provider_uses_shared_http_error_taxonomy(monkeypatch):
     class FakeAsyncClient:
         def __init__(self, timeout, follow_redirects=True, **kwargs):
@@ -341,6 +366,22 @@ async def test_context7_commands_work_anonymously_without_a_key(monkeypatch):
     assert library["ok"] and library["results"][0]["id"] == "/reactjs/react.dev"
     assert docs["ok"] and docs["total"] == 1
     assert len(seen) == 2 and all("authorization" not in request.headers for request in seen)
+
+
+@pytest.mark.asyncio
+async def test_context7_docs_returns_markdown_content_without_json_wrapping(monkeypatch):
+    from smart_search import service
+
+    def handler(request):
+        return httpx.Response(200, json={"content": "### Cleanup\n\nDisconnect on unmount.", "results": []})
+
+    _mock_context7(monkeypatch, handler)
+    docs = await service.context7_docs("/reactjs/react.dev", "useEffect cleanup")
+
+    assert docs["ok"] is True
+    assert docs["content"] == "### Cleanup\n\nDisconnect on unmount."
+    assert docs["code_snippets"] == [] and docs["info_snippets"] == [] and docs["results"] == []
+    assert docs["total"] == 0
 
 
 @pytest.mark.asyncio

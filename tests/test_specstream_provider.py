@@ -126,6 +126,37 @@ async def test_specstream_search_provider_normalizes_sources(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_specstream_accepts_data_envelope_and_uses_first_highlight(fake_client):
+    fake_client.responses[SEARCH_URL] = _response(SEARCH_URL, {"data": {"sources": [
+        {"title": "Docs", "url": "https://example.com/docs", "site": "example.com", "snippet": "",
+         "highlights": ["", "Current usage", "More detail"]},
+    ]}})
+    fake_client.responses[FETCH_URL] = _response(FETCH_URL, {"data": {"results": [
+        {"url": "https://example.com/docs", "status": "ok", "title": "Docs", "text": "Current body."},
+    ]}})
+
+    search = json.loads(await SpecStreamSearchProvider(SEARCH_URL, KEY).search("docs"))
+    fetch = json.loads(await SpecStreamFetchProvider(FETCH_URL, KEY).fetch("https://example.com/docs"))
+
+    assert search["ok"] is True
+    assert search["results"][0]["description"] == "Current usage"
+    assert search["results"][0]["source"] == "example.com"
+    assert fetch["ok"] is True and fetch["content"] == "Current body."
+
+
+@pytest.mark.asyncio
+async def test_specstream_extract_non_ok_status_is_a_provider_error(fake_client):
+    fake_client.responses[FETCH_URL] = _response(FETCH_URL, {"data": {"results": [
+        {"url": "https://example.com/docs", "status": "error", "error": "blocked page"},
+    ]}})
+
+    result = json.loads(await SpecStreamFetchProvider(FETCH_URL, KEY).fetch("https://example.com/docs"))
+
+    assert result["ok"] is False and result["error_type"] == "provider_error"
+    assert "blocked page" in result["error"]
+
+
+@pytest.mark.asyncio
 async def test_specstream_fetch_provider_extracts_content(monkeypatch):
     captured = {}
 

@@ -70,6 +70,24 @@ async def test_jina_reader_rejects_readerlm_without_key_before_network(monkeypat
 
 
 @pytest.mark.asyncio
+async def test_jina_reader_passes_explicit_system_proxy(monkeypatch):
+    options = {}
+
+    class ProxyClient(FakeJinaClient):
+        def __init__(self, **kwargs):
+            super().__init__(timeout=kwargs["timeout"], follow_redirects=True)
+            options.update(kwargs)
+
+    monkeypatch.setattr("smart_search.providers.jina.httpx.AsyncClient", ProxyClient)
+    FakeJinaClient.response = httpx.Response(200, text="page", request=httpx.Request("GET", "https://r.jina.ai/x"))
+
+    result = json.loads(await JinaReaderProvider("https://r.jina.ai", "key", proxy="http://127.0.0.1:7890").fetch("https://example.com"))
+
+    assert result["ok"] is True
+    assert options["proxy"] == "http://127.0.0.1:7890"
+
+
+@pytest.mark.asyncio
 async def test_jina_reader_challenge_page_is_quality_error(monkeypatch):
     FakeJinaClient.response = httpx.Response(
         200,

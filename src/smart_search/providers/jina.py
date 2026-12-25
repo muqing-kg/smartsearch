@@ -46,11 +46,13 @@ class JinaReaderProvider:
         api_key: str | None = None,
         respond_with: str = "",
         timeout: float = 30.0,
+        proxy: str | None = None,
     ):
         self.reader_api_url = reader_api_url.rstrip("/")
         self.api_key = api_key or ""
         self.respond_with = respond_with.strip()
         self.timeout = timeout
+        self.proxy = proxy
 
     async def fetch(self, url: str) -> str:
         start = time.time()
@@ -77,7 +79,10 @@ class JinaReaderProvider:
         endpoint = f"{self.reader_api_url}/{url}"
         try:
             timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
+            client_options = {"timeout": timeout, "follow_redirects": True, "verify": config.ssl_verify_enabled}
+            if self.proxy:
+                client_options["proxy"] = self.proxy
+            async with httpx.AsyncClient(**client_options) as client:
                 response = await client.get(endpoint, headers=headers)
                 response.raise_for_status()
             content = response.text.strip()

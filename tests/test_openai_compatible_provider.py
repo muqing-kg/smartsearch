@@ -2,6 +2,7 @@ import asyncio
 import httpx
 import json
 import pytest
+from smart_search import service
 
 
 @pytest.mark.parametrize(("answer", "expected"), [
@@ -1266,3 +1267,40 @@ async def test_rejected_x_search_without_another_tool_keeps_actionable_error(mon
         await provider.search("current fact")
     assert raised.value.error_type == "parameter_error"
     assert "web_search_preview" in raised.value.error
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True])
+async def test_search_shape_diagnostic_retries_after_rejected_x_search(monkeypatch, stream):
+    def respond(body):
+        tool_types = [tool["type"] for tool in body.get("tools", [])]
+        if "x_search" in tool_types:
+            return httpx.Response(400, json={"error": {"message": "Unsupported tool: x_search"}})
+        if body["stream"]:
+            return httpx.Response(200, text=_sse([{"type": "response.completed", "response": {"status": "completed", "output": [_CITED_ANSWER]}}]), headers={"content-type": "text/event-stream"})
+        return httpx.Response(200, json={"status": "completed", "output": [_CITED_ANSWER]})
+
+    bodies = _relay(monkeypatch, respond)
+    result = await service._probe_openai_compatible_search_shape(
+        "https://relay.example/v1", "dummy", "sol", stream=stream, timeout_seconds=3,
+        api_mode="responses", tools=["x_search", "web_search"],
+    )
+
+    assert result["status"] == "ok" and result["has_content"] is True
+    assert [[tool["type"] for tool in body.get("tools", [])] for body in bodies] == [
+        ["x_search", "web_search"], ["web_search"],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_search_shape_diagnostic_keeps_actionable_rejection_when_no_tool_remains(monkeypatch):
+    bodies = _relay(monkeypatch, lambda body: httpx.Response(400, json={"error": {"message": "Unsupported tool: x_search"}}))
+
+    result = await service._probe_openai_compatible_search_shape(
+        "https://relay.example/v1", "dummy", "sol", stream=False, timeout_seconds=3,
+        api_mode="responses", tools=["x_search"],
+    )
+
+    assert result["status"] == "warning"
+    assert "web_search_preview" in result["message"]
+    assert len(bodies) == 1

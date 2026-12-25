@@ -32,6 +32,7 @@ from .providers.context7 import Context7Provider
 from .providers.deepseek import DeepSeekToolsProvider
 from .providers.exa import ExaSearchProvider
 from .providers.jina import JinaReaderProvider
+from .network import system_proxy_for
 from .providers.openai_compatible import (
     OpenAICompatibleSearchProvider,
     get_local_time_info,
@@ -1535,6 +1536,7 @@ async def research(
     evidence_dir: str = "",
     fallback: str = "auto",
     stream: bool | None = None,
+    include_evidence: bool = True,
 ) -> dict[str, Any]:
     start = time.time()
     question = query.strip()
@@ -1549,10 +1551,13 @@ async def research(
     level = _deep_budget(budget or "deep")
     plan = build_deep_research_plan(question, budget=level, evidence_dir=evidence_dir)
     timeout = min(config.search_timeout, {"quick": 45, "standard": 120, "deep": config.search_timeout}[level])
-    return await jev_search.search(
+    result = await jev_search.search(
         question, validation="strict" if level == "deep" else "balanced", fallback=fallback_mode,
         providers="auto", timeout_seconds=timeout, stream=stream, research_plan=plan, single_pass=False,
     )
+    if not include_evidence:
+        result = {key: value for key, value in result.items() if key != "evidence_items"}
+    return result
 
 
 def get_capability_status() -> dict[str, Any]:
@@ -2270,6 +2275,7 @@ async def call_jina_reader(url: str) -> dict[str, Any]:
         config.jina_api_key,
         config.jina_respond_with,
         config.jina_timeout,
+        proxy=system_proxy_for(config.jina_reader_api_url),
     ).fetch(url)
     return await _decode_provider_json(raw, provider="jina")
 
@@ -2832,7 +2838,8 @@ async def context7_library(name: str, query: str = "") -> dict[str, Any]:
         return disabled
     # Context7 serves anonymous requests at a lower rate limit; a key raises it.
     api_key = config.context7_api_key or ""
-    provider = Context7Provider(config.context7_base_url, api_key, config.context7_timeout)
+    provider = Context7Provider(config.context7_base_url, api_key, config.context7_timeout,
+                                proxy=system_proxy_for(config.context7_base_url))
     activity.progress("provider_request", "context7")
     raw = await provider.library(name, query)
     try:
@@ -2847,7 +2854,8 @@ async def context7_docs(library_id: str, query: str) -> dict[str, Any]:
         return disabled
     # Context7 serves anonymous requests at a lower rate limit; a key raises it.
     api_key = config.context7_api_key or ""
-    provider = Context7Provider(config.context7_base_url, api_key, config.context7_timeout)
+    provider = Context7Provider(config.context7_base_url, api_key, config.context7_timeout,
+                                proxy=system_proxy_for(config.context7_base_url))
     activity.progress("provider_request", "context7")
     raw = await provider.docs(library_id, query)
     try:
@@ -3037,27 +3045,52 @@ async def _probe_openai_compatible_search_shape(
     start = time.time()
     provider = OpenAICompatibleSearchProvider(api_url, api_key, model, stream=stream, api_mode=api_mode, tools=tools,
                                               require_web_search=require_web_search, reasoning_effort=reasoning_effort)
-    payload = provider._build_search_payload(search_prompt, get_local_time_info() + "\nping", stream=stream)
+    prompt = get_local_time_info() + "\nping"
     headers = provider._build_api_headers()
     headers["User-Agent"] = "smart-search/diagnose"
     timeout = httpx.Timeout(connect=6.0, read=timeout_seconds, write=10.0, pool=None)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
-            if stream:
-                async with client.stream(
-                    "POST",
-                    provider._api_endpoint(),
-                    headers=headers,
-                    json=payload,
-                ) as response:
+            while True:
+                payload = provider._build_search_payload(search_prompt, prompt, stream=stream)
+                try:
+                    if stream:
+                        async with client.stream(
+                            "POST",
+                            provider._api_endpoint(),
+                            headers=headers,
+                            json=payload,
+                        ) as response:
+                            content_type = response.headers.get("content-type", "")
+                            if response.status_code >= 400:
+                                await response.aread()
+                            provider._raise_for_status(response, payload)
+                            content = await provider._parse_streaming_response(response)
+                            has_content = bool(content.strip())
+                            status = "ok" if has_content else "empty"
+                            message = f"HTTP {response.status_code}; {'收到流式内容' if has_content else '未收到内容'}"
+                            return _diagnose_check_result(
+                                name=name,
+                                status=status,
+                                message=message,
+                                start=start,
+                                http_status=response.status_code,
+                                content_type=content_type,
+                                has_content=has_content,
+                                stream=stream,
+                            )
+
+                    response = await client.post(
+                        provider._api_endpoint(),
+                        headers=headers,
+                        json=payload,
+                    )
                     content_type = response.headers.get("content-type", "")
-                    if response.status_code >= 400:
-                        await response.aread()
-                    response.raise_for_status()
-                    content = await provider._parse_streaming_response(response)
+                    provider._raise_for_status(response, payload)
+                    content = await provider._parse_completion_response(response)
                     has_content = bool(content.strip())
                     status = "ok" if has_content else "empty"
-                    message = f"HTTP {response.status_code}; {'收到流式内容' if has_content else '未收到内容'}"
+                    message = f"HTTP {response.status_code}; {'收到内容' if has_content else '返回为空'}"
                     return _diagnose_check_result(
                         name=name,
                         status=status,
@@ -3068,28 +3101,13 @@ async def _probe_openai_compatible_search_shape(
                         has_content=has_content,
                         stream=stream,
                     )
-
-            response = await client.post(
-                provider._api_endpoint(),
-                headers=headers,
-                json=payload,
-            )
-            content_type = response.headers.get("content-type", "")
-            response.raise_for_status()
-            content = await provider._parse_completion_response(response)
-            has_content = bool(content.strip())
-            status = "ok" if has_content else "empty"
-            message = f"HTTP {response.status_code}; {'收到内容' if has_content else '返回为空'}"
-            return _diagnose_check_result(
-                name=name,
-                status=status,
-                message=message,
-                start=start,
-                http_status=response.status_code,
-                content_type=content_type,
-                has_content=has_content,
-                stream=stream,
-            )
+                except ProviderCallError as exc:
+                    if getattr(exc, "rejected_tool", "") != "x_search":
+                        raise
+                    remaining_tools = [tool for tool in provider.tools if tool != "x_search"]
+                    if not remaining_tools:
+                        raise
+                    provider.tools = remaining_tools
     except httpx.TimeoutException as e:
         return _diagnose_check_result(
             name=name,
@@ -3116,6 +3134,14 @@ async def _probe_openai_compatible_search_shape(
             name=name,
             status="error",
             message=f"网络错误: {sanitize_provider_error_message(e)}",
+            start=start,
+            stream=stream,
+        )
+    except ProviderCallError as e:
+        return _diagnose_check_result(
+            name=name,
+            status="warning",
+            message=sanitize_provider_error_message(str(e), additional_secrets=(api_key,)),
             start=start,
             stream=stream,
         )
@@ -3174,10 +3200,12 @@ async def _probe_openai_compatible_web_search(
     return check
 
 
-async def diagnose_openai_compatible(timeout_seconds: float = 30.0) -> dict[str, Any]:
+async def diagnose_openai_compatible(timeout_seconds: float | None = None) -> dict[str, Any]:
     if disabled := _provider_disabled_result("openai-compatible"):
         return disabled
     start = time.time()
+    if timeout_seconds is None:
+        timeout_seconds = max(30.0, float(config.search_timeout_or_default))
     api_url = config.openai_compatible_api_url
     api_key = config.openai_compatible_api_key
     model = config.openai_compatible_model

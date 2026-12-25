@@ -828,7 +828,8 @@ Aliases: `rs`
 usage: smart-search research [-h] [--lang {auto,zh,en}]
                              [--budget {quick,standard,deep}]
                              [--evidence-dir EVIDENCE_DIR]
-                             [--fallback {auto,off}] [--stream | --no-stream]
+                             [--fallback {auto,off}] [--compact]
+                             [--stream | --no-stream]
                              [--format {json,markdown,content}]
                              [--output OUTPUT]
                              query
@@ -843,13 +844,15 @@ options:
   --budget {quick,standard,deep}
   --evidence-dir EVIDENCE_DIR
   --fallback {auto,off}
+  --compact             Omit raw evidence excerpts from stdout; full reports
+                        remain in the evidence directory.
   --stream              Use stream=true for OpenAI-compatible main search.
   --no-stream           Force stream=false for OpenAI-compatible main search.
   --format {json,markdown,content}
   --output OUTPUT       Write rendered output to a file.
 ```
 
-Parser defaults: `--budget` = `deep`; `--evidence-dir` = ``; `--fallback` = `auto`; `--no-stream` = `True`; `--format` = `json`; `--output` = ``.
+Parser defaults: `--budget` = `deep`; `--evidence-dir` = ``; `--fallback` = `auto`; `--compact` = `False`; `--no-stream` = `True`; `--format` = `json`; `--output` = ``.
 
 ## `smart-search smoke`
 
@@ -908,12 +911,13 @@ options:
   -h, --help            show this help message and exit
   --lang {auto,zh,en}   Interface language for this call; does not change the
                         saved preference.
-  --timeout SECONDS     Per search-shape probe timeout in seconds.
+  --timeout SECONDS     Per search-shape probe timeout in seconds (default:
+                        configured search timeout).
   --format {json,markdown}
   --output OUTPUT       Write rendered output to a file.
 ```
 
-Parser defaults: `--timeout` = `30`; `--format` = `markdown`; `--output` = ``.
+Parser defaults: `--format` = `markdown`; `--output` = ``.
 
 ## `smart-search model`
 

@@ -186,7 +186,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
   const initial = await initialResponse.json()
   assert.equal(initial.ok, true)
   const state = initial.state
-  assert.equal(state.version, '0.1.34')
+  assert.equal(state.version, '0.1.35')
   assert.ok(state.metadata.fields.length >= 100)
   assert.equal(state.metadata.fields.find((field) => field.key === 'OPENAI_COMPATIBLE_API_KEY').kind, 'secret')
   assert.equal(state.metadata.fields.some((field) => field.key.startsWith('XAI_')), false)
