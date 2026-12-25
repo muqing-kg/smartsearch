@@ -23,11 +23,11 @@ def test_mise_ownership_options_and_conflicting_path(tmp_path, monkeypatch):
     shim = tmp_path / "mise/shims/smart-search.exe"
     install = tmp_path / "mise/installs/smart-search/0.1.19"
     entry = install / "node_modules/.bin/smart-search"
-    root = install / "node_modules/@konbakuyomu/smart-search"
+    root = install / "node_modules/@muqing-kg/smart-search"
     root.mkdir(parents=True)
     (root / "package.json").write_text(json.dumps({"name": desktop_cli.PACKAGE, "version": "0.1.19"}))
     source = tmp_path / "config.toml"
-    source.write_text('[tools]\n"npm:@konbakuyomu/smart-search" = {version="0.1.19", allow_low_downloads="true"}\n')
+    source.write_text('[tools]\n"npm:@muqing-kg/smart-search" = {version="0.1.19", allow_low_downloads="true"}\n')
     monkeypatch.setenv("MISE_GLOBAL_CONFIG_FILE", str(source))
     monkeypatch.delenv("MISE_CONFIG_FILE", raising=False)
     monkeypatch.delenv("MISE_ENV", raising=False)
@@ -47,17 +47,17 @@ def test_mise_ownership_options_and_conflicting_path(tmp_path, monkeypatch):
     assert info["manager"] == "mise" and info["can_update"]
     argv = desktop_cli.update_command(info, "0.2.0")
     assert argv == ["mise.exe", "use", "--global", "--pin", "--tool-option", 'allow_low_downloads="true"',
-                    "npm:@konbakuyomu/smart-search@0.2.0"]
+                    "npm:@muqing-kg/smart-search@0.2.0"]
     monkeypatch.setattr(desktop_cli, "path_entries", lambda *_: [tmp_path / "other/smart-search.exe"])
     assert not desktop_cli.discover(str(shim), env)["can_update"]
     monkeypatch.setattr(desktop_cli, "path_entries", lambda *_: [])
-    source.write_text('[tools]\n"npm:@konbakuyomu/smart-search" = {version="0.1.19", postinstall="custom command"}\n')
+    source.write_text('[tools]\n"npm:@muqing-kg/smart-search" = {version="0.1.19", postinstall="custom command"}\n')
     assert not desktop_cli.discover(str(shim), env)["can_update"]
 
 
 def test_npm_only_updates_proven_global_root(tmp_path, monkeypatch):
     entry = tmp_path / "prefix/smart-search.cmd"
-    root = entry.parent / "node_modules/@konbakuyomu/smart-search"
+    root = entry.parent / "node_modules/@muqing-kg/smart-search"
     root.mkdir(parents=True)
     (root / "package.json").write_text(json.dumps({"name": desktop_cli.PACKAGE, "version": "0.1.19"}))
     monkeypatch.setattr(desktop_cli.shutil, "which", lambda _, **kwargs: None)
@@ -66,7 +66,7 @@ def test_npm_only_updates_proven_global_root(tmp_path, monkeypatch):
     monkeypatch.setattr(desktop_cli, "path_entries", lambda *_: [])
     info = desktop_cli.discover(str(entry), {})
     assert info["manager"] == "npm" and info["can_update"]
-    assert desktop_cli.update_command(info, "0.2.0") == ["node", "npm-cli.js", "install", "--global", "@konbakuyomu/smart-search@0.2.0"]
+    assert desktop_cli.update_command(info, "0.2.0") == ["node", "npm-cli.js", "install", "--global", "@muqing-kg/smart-search@0.2.0"]
     monkeypatch.setattr(desktop_cli, "run_read", lambda *_: str(tmp_path / "different/node_modules"))
     assert not desktop_cli.discover(str(entry), {})["can_update"]
     with pytest.raises(ValueError):
@@ -125,7 +125,7 @@ async def test_update_executes_exact_manager_and_checks_effective_version(tmp_pa
     assert b.updates.cli_task is first
     await first
     assert b.updates.state["cli_update"]["status"] == expected
-    assert json.loads(argv_file.read_text()) == ["install", "--global", "@konbakuyomu/smart-search@0.2.0"]
+    assert json.loads(argv_file.read_text()) == ["install", "--global", "@muqing-kg/smart-search@0.2.0"]
     assert "synthetic-private-key" not in (tmp_path / "cache/cli-update.log").read_text()
 
 

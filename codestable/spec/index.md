@@ -34,7 +34,7 @@ flowchart LR
 
 - **在 AI 工具里**：用户自然提问，AI 按 Skill 调 CLI。查资料用 `search`（选一个渠道检索，返回结果和来源）；读链接用 `fetch`（把网页读成干净正文）；深入研究用 `research`（多轮检索、读正文、判断证据）；只要研究计划用 `deep`（不联网、不花钱）。
 - **在 App 里**：按「概览」的顺序走——找到 npm，安装并连接 CLI；在「服务商」为主搜索、文档检索、网页抓取各配一个，测试后保存；可选在「意图路由」填 TypeSafe Key；在「更新 Skills」选 Agent 同步。之后在「搜索与研究」直接用，在「活动」里能看到包括 AI 从终端发起的任务。
-- **只用终端**：`npm install -g @konbakuyomu/smart-search@latest` 之后，用 `smart-search setup`（终端向导）或 `smart-search ui`（临时的本地配置页）配置，再用 `smart-search doctor` 逐个真实探测已配置的服务商。
+- **只用终端**：`npm install -g @muqing-kg/smart-search@latest` 之后，用 `smart-search setup`（终端向导）或 `smart-search ui`（临时的本地配置页）配置，再用 `smart-search doctor` 逐个真实探测已配置的服务商。
 
 ## 能力与选路
 

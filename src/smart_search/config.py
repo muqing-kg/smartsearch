@@ -32,6 +32,14 @@ class Config:
     _DEFAULT_PROVIDER_FAILURE_THRESHOLD = "2"
     _DEFAULT_INTENT_EMBEDDING_THRESHOLD = "0.74"
     _DEFAULT_INTENT_EMBEDDING_MARGIN = "0.05"
+    _PROVIDER_TIMEOUT_DEFAULTS = {
+        "TAVILY_TIMEOUT_SECONDS": "30", "ANYSEARCH_TIMEOUT_SECONDS": "30",
+        "SCIVERSE_TIMEOUT_SECONDS": "30", "EXA_TIMEOUT_SECONDS": "30",
+        "CONTEXT7_TIMEOUT_SECONDS": "30", "ZHIPU_TIMEOUT_SECONDS": "30",
+        "ZHIPU_MCP_TIMEOUT_SECONDS": "30", "JINA_TIMEOUT_SECONDS": "30",
+        "SPECSTREAM_TIMEOUT_SECONDS": "30", "TINYFISH_TIMEOUT_SECONDS": "150",
+        "YUANBAO_TIMEOUT_SECONDS": "30", "DEEPSEEK_TIMEOUT_SECONDS": "60",
+    }
     _ALLOWED_OPENAI_COMPATIBLE_REASONING_EFFORTS = {"none", "low", "medium", "high", "xhigh"}
     _ALLOWED_OPENAI_COMPATIBLE_API_MODES = {"chat-completions", "responses"}
     # Responses tools the OpenAI-compatible channel may attach to search(); empty sends none.
@@ -1089,7 +1097,7 @@ class Config:
 
     @property
     def tavily_timeout(self) -> float:
-        return float(self._get_config_value("TAVILY_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("TAVILY_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def firecrawl_api_url(self) -> str:
@@ -1119,10 +1127,7 @@ class Config:
 
     @property
     def specstream_timeout(self) -> float:
-        return self._parse_positive_float_value(
-            "SPECSTREAM_TIMEOUT_SECONDS",
-            self._get_config_value("SPECSTREAM_TIMEOUT_SECONDS", "30") or "30",
-        )
+        return self._positive_float_info("SPECSTREAM_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def tinyfish_api_key(self) -> str | None:
@@ -1144,7 +1149,7 @@ class Config:
 
     @property
     def tinyfish_timeout(self) -> float:
-        return self._parse_positive_float_value("TINYFISH_TIMEOUT_SECONDS", self._get_config_value("TINYFISH_TIMEOUT_SECONDS", "150") or "150")
+        return self._positive_float_info("TINYFISH_TIMEOUT_SECONDS", "150")[0]
 
     @property
     def yuanbao_secret_id(self) -> str | None:
@@ -1160,7 +1165,7 @@ class Config:
 
     @property
     def yuanbao_timeout(self) -> float:
-        return self._parse_positive_float_value("YUANBAO_TIMEOUT_SECONDS", self._get_config_value("YUANBAO_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("YUANBAO_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def deepseek_api_key(self) -> str | None:
@@ -1172,7 +1177,7 @@ class Config:
 
     @property
     def deepseek_timeout(self) -> float:
-        return self._parse_positive_float_value("DEEPSEEK_TIMEOUT_SECONDS", self._get_config_value("DEEPSEEK_TIMEOUT_SECONDS", "60") or "60")
+        return self._positive_float_info("DEEPSEEK_TIMEOUT_SECONDS", "60")[0]
 
     @property
     def anysearch_api_url(self) -> str:
@@ -1184,7 +1189,7 @@ class Config:
 
     @property
     def anysearch_timeout(self) -> float:
-        return float(self._get_config_value("ANYSEARCH_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("ANYSEARCH_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def sciverse_api_url(self) -> str:
@@ -1196,7 +1201,7 @@ class Config:
 
     @property
     def sciverse_timeout(self) -> float:
-        return float(self._get_config_value("SCIVERSE_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("SCIVERSE_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def log_level(self) -> str:
@@ -1226,7 +1231,7 @@ class Config:
 
     @staticmethod
     def _mask_api_key(key: str) -> str:
-        if not key or len(key) <= 8:
+        if not key or len(key) <= 12:
             return "***"
         return f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}"
 
@@ -1258,7 +1263,7 @@ class Config:
 
     @property
     def exa_timeout(self) -> float:
-        return float(self._get_config_value("EXA_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("EXA_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def context7_api_key(self) -> str | None:
@@ -1270,7 +1275,7 @@ class Config:
 
     @property
     def context7_timeout(self) -> float:
-        return float(self._get_config_value("CONTEXT7_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("CONTEXT7_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def zhipu_api_key(self) -> str | None:
@@ -1286,7 +1291,7 @@ class Config:
 
     @property
     def zhipu_timeout(self) -> float:
-        return float(self._get_config_value("ZHIPU_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("ZHIPU_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def zhipu_mcp_api_key(self) -> str | None:
@@ -1315,7 +1320,7 @@ class Config:
 
     @property
     def zhipu_mcp_timeout(self) -> float:
-        return float(self._get_config_value("ZHIPU_MCP_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("ZHIPU_MCP_TIMEOUT_SECONDS", "30")[0]
 
     @property
     def jina_api_key(self) -> str | None:
@@ -1331,7 +1336,7 @@ class Config:
 
     @property
     def jina_timeout(self) -> float:
-        return float(self._get_config_value("JINA_TIMEOUT_SECONDS", "30") or "30")
+        return self._positive_float_info("JINA_TIMEOUT_SECONDS", "30")[0]
 
     def get_config_info(self) -> dict:
         config_parameter_errors: list[str] = []
@@ -1415,6 +1420,10 @@ class Config:
             "SMART_SEARCH_PROVIDER_FAILURE_THRESHOLD",
             self._DEFAULT_PROVIDER_FAILURE_THRESHOLD,
         )
+        for timeout_key, timeout_default in self._PROVIDER_TIMEOUT_DEFAULTS.items():
+            _, timeout_error = self._positive_float_info(timeout_key, timeout_default)
+            if timeout_error:
+                config_parameter_errors.append(timeout_error)
         config_parameter_errors.extend(
             error
             for error in (

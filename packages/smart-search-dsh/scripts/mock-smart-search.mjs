@@ -37,7 +37,11 @@ if (input === '__large_output__') {
   process.exit(0)
 }
 
-if (input === '__slow__') {
+if (input === '__delayed__') {
+  setTimeout(() => {
+    process.stdout.write(JSON.stringify({ ok: true, command, input, args }))
+  }, 1_200)
+} else if (input === '__slow__') {
   setTimeout(() => {
     process.stdout.write(JSON.stringify({ ok: true, command, input, args }))
   }, 10_000)

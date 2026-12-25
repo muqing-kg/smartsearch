@@ -187,7 +187,7 @@ plutil -insert SUAutomaticallyUpdate -bool false "$app_directory/Contents/Info.p
 plutil -insert SUSendProfileInfo -bool false "$app_directory/Contents/Info.plist"
 plutil -insert SUVerifyUpdateBeforeExtraction -bool true "$app_directory/Contents/Info.plist"
 plutil -insert SURequireSignedFeed -bool true "$app_directory/Contents/Info.plist"
-feed_url="https://github.com/konbakuyomu/smartsearch/releases/latest/download/appcast-macos-$architecture.xml"
+feed_url="https://github.com/muqing-kg/smartsearch/releases/latest/download/appcast-macos-$architecture.xml"
 if [[ -n "$test_package_id" ]]; then
   plutil -replace CFBundleIdentifier -string "$test_package_id" "$app_directory/Contents/Info.plist"
   plutil -insert SSUpdateTestBuild -bool true "$app_directory/Contents/Info.plist"

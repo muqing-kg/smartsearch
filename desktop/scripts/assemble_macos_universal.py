@@ -36,7 +36,7 @@ def assemble(arm64: Path, intel: Path, output: Path) -> None:
     subprocess.run(["xcrun", "lipo", "-create", str(arm64 / executable), str(intel / executable),
                     "-output", str(output / executable)], check=True)
     info = infos["arm64"]
-    info["SUFeedURL"] = "https://github.com/konbakuyomu/smartsearch/releases/latest/download/appcast-macos-universal.xml"
+    info["SUFeedURL"] = "https://github.com/muqing-kg/smartsearch/releases/latest/download/appcast-macos-universal.xml"
     (output / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     verify_app_architectures(output, "universal")
 

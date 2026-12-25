@@ -292,6 +292,18 @@ test('terminates a mock command at the configured tool budget', async () => {
   assert.equal(result.error.details.timeoutMs, 1_000)
 })
 
+test('honors a tool timeout longer than the configured bundle budget', async () => {
+  const result = await runSmartSearchCli({
+    command: 'search',
+    input: '__delayed__',
+    config: mockConfig({ timeoutMs: 1_000 }),
+    extraArgs: ['--timeout', '2'],
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.result.args, ['--timeout', '2', '--format', 'json'])
+})
+
 test('still terminates and settles when the system taskkill lookup is unavailable', async (context) => {
   if (process.platform !== 'win32') {
     context.skip('Windows-only missing-taskkill coverage')
@@ -335,6 +347,20 @@ test('terminates a running command when the DSH execution signal is cancelled', 
   } finally {
     clearTimeout(cancellation)
   }
+})
+
+test('does not start a command when the execution signal is already cancelled', async () => {
+  const controller = new AbortController()
+  controller.abort()
+  const result = await runSmartSearchCli({
+    command: 'search',
+    input: 'must not run',
+    config: mockConfig({ executable: path.join(packageRoot, 'missing-executable') }),
+    signal: controller.signal,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, 'SMART_SEARCH_CANCELLED')
 })
 
 test('does not pass positional input for doctor command when input is empty', async () => {

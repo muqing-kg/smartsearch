@@ -2111,7 +2111,7 @@ async def test_tavily_custom_base_is_used_for_search_extract_and_map(monkeypatch
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -2156,7 +2156,7 @@ async def test_firecrawl_custom_base_is_used_for_search_and_scrape(monkeypatch):
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -2824,7 +2824,7 @@ async def test_primary_connection_checks_chat_even_when_models_endpoint_fails(mo
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -2865,7 +2865,7 @@ async def test_primary_connection_keeps_chat_ok_when_models_probe_errors(monkeyp
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -2911,7 +2911,7 @@ async def test_doctor_migrates_legacy_xai_config_file_aliases_to_compatible_resp
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -2958,7 +2958,7 @@ async def test_doctor_uses_chat_completions_for_only_openai_compatible_config(mo
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):
@@ -3006,7 +3006,7 @@ async def test_doctor_uses_responses_for_explicit_openai_compatible_mode(monkeyp
     calls = []
 
     class FakeAsyncClient:
-        def __init__(self, timeout):
+        def __init__(self, timeout, **kwargs):
             self.timeout = timeout
 
         async def __aenter__(self):

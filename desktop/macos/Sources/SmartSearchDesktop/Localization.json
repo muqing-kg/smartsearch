@@ -14963,9 +14963,9 @@
     "smart-search 需要 Python 3.10 或更新版本。",
     "smart-search requires Python 3.10 or newer."
   ],
-  "Install Python, then run: npm install -g @konbakuyomu/smart-search@latest": [
-    "请先安装 Python，再运行：npm install -g @konbakuyomu/smart-search@latest",
-    "Install Python, then run: npm install -g @konbakuyomu/smart-search@latest"
+  "Install Python, then run: npm install -g @muqing-kg/smart-search@latest": [
+    "请先安装 Python，再运行：npm install -g @muqing-kg/smart-search@latest",
+    "Install Python, then run: npm install -g @muqing-kg/smart-search@latest"
   ],
   "Creating smart-search Python runtime...": [
     "正在创建 smart-search 的 Python 运行环境…",
@@ -17987,21 +17987,21 @@
     "WSL {0} 中的 CLI 版本过旧，App 无法连接。",
     "The CLI in WSL {0} is too old for the App to connect."
   ],
-  "此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@konbakuyomu/smart-search@latest": [
-    "此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@konbakuyomu/smart-search@latest",
-    "mise manages this CLI. Update it from a WSL terminal: mise use -g npm:@konbakuyomu/smart-search@latest"
+  "此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@muqing-kg/smart-search@latest": [
+    "此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@muqing-kg/smart-search@latest",
+    "mise manages this CLI. Update it from a WSL terminal: mise use -g npm:@muqing-kg/smart-search@latest"
   ],
-  "npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @konbakuyomu/smart-search@latest": [
-    "npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @konbakuyomu/smart-search@latest",
-    "Its npm global directory needs administrator rights. Update it from a WSL terminal: sudo npm install -g @konbakuyomu/smart-search@latest"
+  "npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @muqing-kg/smart-search@latest": [
+    "npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @muqing-kg/smart-search@latest",
+    "Its npm global directory needs administrator rights. Update it from a WSL terminal: sudo npm install -g @muqing-kg/smart-search@latest"
   ],
   "App 无法确定它的安装方式，请在 WSL 终端用原安装方式更新。": [
     "App 无法确定它的安装方式，请在 WSL 终端用原安装方式更新。",
     "The App cannot tell how it was installed. Update it from a WSL terminal with the tool you installed it with."
   ],
-  "WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @konbakuyomu/smart-search@latest": [
-    "WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @konbakuyomu/smart-search@latest",
-    "The npm global directory in WSL {0} needs administrator rights, and the App does not use sudo. In a WSL terminal, run: sudo npm install -g @konbakuyomu/smart-search@latest"
+  "WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @muqing-kg/smart-search@latest": [
+    "WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @muqing-kg/smart-search@latest",
+    "The npm global directory in WSL {0} needs administrator rights, and the App does not use sudo. In a WSL terminal, run: sudo npm install -g @muqing-kg/smart-search@latest"
   ],
   "WSL {0} 中的 Node.js 没有配套的 npm。请重新安装 Node.js，再点击“检测 WSL”。": [
     "WSL {0} 中的 Node.js 没有配套的 npm。请重新安装 Node.js，再点击“检测 WSL”。",

@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from ..config import config
 from ..provider_errors import ProviderCallError, classify_provider_exception
 
 SERVICE = "wsa"
@@ -123,7 +124,7 @@ class YuanbaoSearchProvider:
         headers = _signed_headers(self.secret_id, self.secret_key, urlparse(self.api_url).netloc, body, _timestamp())
         try:
             timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-            async with httpx.AsyncClient(timeout=timeout) as client:
+            async with httpx.AsyncClient(timeout=timeout, verify=config.ssl_verify_enabled) as client:
                 response = await client.post(self.api_url + "/", headers=headers, content=body.encode("utf-8"))
                 response.raise_for_status()
                 payload = response.json()

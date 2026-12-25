@@ -1800,7 +1800,7 @@ async def _search_model_channel(
 
 async def fetch_available_models(api_url: str, api_key: str) -> list[str]:
     models_url = f"{normalize_openai_compatible_api_url(api_url)}/models"
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=config.ssl_verify_enabled) as client:
         response = await client.get(
             models_url,
             headers={
@@ -1974,7 +1974,7 @@ async def call_tavily_extract(url: str) -> str | None:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     body = {"urls": [url], "format": "markdown"}
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=60.0, verify=config.ssl_verify_enabled) as client:
             response = await client.post(endpoint, headers=headers, json=body)
             response.raise_for_status()
             data = _provider_response_object(response.json(), "Tavily")
@@ -2011,7 +2011,7 @@ async def call_tavily_search(query: str, max_results: int = 6) -> list[dict] | N
         "include_answer": False,
     }
     try:
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        async with httpx.AsyncClient(timeout=90.0, verify=config.ssl_verify_enabled) as client:
             response = await client.post(endpoint, headers=headers, json=body)
             response.raise_for_status()
             data = _provider_response_object(response.json(), "Tavily")
@@ -2048,7 +2048,7 @@ async def call_firecrawl_search(query: str, limit: int = 14) -> list[dict] | Non
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     body = {"query": query, "limit": limit}
     try:
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        async with httpx.AsyncClient(timeout=90.0, verify=config.ssl_verify_enabled) as client:
             response = await client.post(endpoint, headers=headers, json=body)
             response.raise_for_status()
             data = _provider_response_object(response.json(), "Firecrawl")
@@ -2093,7 +2093,7 @@ async def call_firecrawl_scrape(url: str, ctx=None) -> str | None:
             "waitFor": (attempt + 1) * 1500,
         }
         try:
-            async with httpx.AsyncClient(timeout=90.0) as client:
+            async with httpx.AsyncClient(timeout=90.0, verify=config.ssl_verify_enabled) as client:
                 response = await client.post(endpoint, headers=headers, json=body)
                 response.raise_for_status()
                 data = _provider_response_object(response.json(), "Firecrawl")
@@ -2303,7 +2303,7 @@ async def call_tavily_map(
     if instructions:
         body["instructions"] = instructions
     try:
-        async with httpx.AsyncClient(timeout=float(timeout + 10)) as client:
+        async with httpx.AsyncClient(timeout=float(timeout + 10), verify=config.ssl_verify_enabled) as client:
             response = await client.post(endpoint, headers=headers, json=body)
             response.raise_for_status()
             data = _provider_response_object(response.json(), "Tavily")
@@ -2886,7 +2886,7 @@ async def _test_openai_compatible_primary(
     }
     payload = provider._build_request_payload("Reply with exactly: ok", "Reply with exactly: ok", stream=stream)
     if not stream:
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=20.0, verify=config.ssl_verify_enabled) as client:
             response = await client.post(provider._api_endpoint(), headers=headers, json=payload)
             response_time = _elapsed_ms(start)
             content_type = response.headers.get("content-type", "")
@@ -2911,7 +2911,7 @@ async def _test_openai_compatible_primary(
                 "api_mode": api_mode,
                 "endpoint": provider._api_endpoint(),
             }
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    async with httpx.AsyncClient(timeout=20.0, verify=config.ssl_verify_enabled) as client:
         async with client.stream("POST", provider._api_endpoint(), headers=headers, json=payload) as response:
             response_time = _elapsed_ms(start)
             content_type = response.headers.get("content-type", "")
@@ -3396,7 +3396,7 @@ async def _test_primary_connection(
     models_url = f"{normalize_openai_compatible_api_url(api_url)}/models"
     start = time.time()
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=10.0, verify=config.ssl_verify_enabled) as client:
             response = await client.get(
                 models_url,
                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -3514,7 +3514,7 @@ async def _test_exa_connection() -> dict[str, Any]:
     if not exa_key:
         return {"status": "not_configured", "message": source_message('EXA_API_KEY 未设置，Exa 搜索功能不可用')}
     start = time.time()
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=config.ssl_verify_enabled) as client:
         resp = await client.post(
             f"{config.exa_base_url.rstrip('/')}/search",
             headers={"x-api-key": exa_key, "content-type": "application/json"},

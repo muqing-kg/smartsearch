@@ -150,7 +150,7 @@ function skills(p) {
 
 function settings(p) {
   return `<div class="ss-scroll ss-stack">
-    <div class="ss-card"><div class="ss-row"><img src="../assets/smart-search-256.png" alt="" style="width:72px;height:72px;border-radius:15px"><div class="ss-grow"><div class="ss-h2">Smart Search</div><div class="ss-sub">版本 0.1.30 · konbakuyomu/smartsearch</div></div><span class="ss-link">GitHub</span></div></div>
+    <div class="ss-card"><div class="ss-row"><img src="../assets/smart-search-256.png" alt="" style="width:72px;height:72px;border-radius:15px"><div class="ss-grow"><div class="ss-h2">Smart Search</div><div class="ss-sub">版本 0.1.30 · muqing-kg/smartsearch</div></div><span class="ss-link">GitHub</span></div></div>
     <div class="ss-stack s12"><div class="ss-h2">通用</div><div class="ss-sub">管理语言、外观和配置目录。</div>
       <div class="ss-card" id="${p}-st-gen"><div class="ss-row" id="${p}-st-lang"><div class="ss-grow"><div class="ss-b">界面语言</div><div class="ss-sub">App 与独立 CLI 分别保存语言选择。</div></div><div class="ss-in dd" style="width:240px">跟随系统</div></div>
         <div class="ss-divline"></div><div class="ss-row" id="${p}-st-look"><div class="ss-grow"><div class="ss-b">外观</div><div class="ss-sub">跟随系统外观，或单独选择浅色、深色模式。</div></div><div class="ss-in dd" style="width:240px">跟随系统</div></div>

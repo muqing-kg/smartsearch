@@ -43,8 +43,8 @@ The command prompts for a password without echoing it and refuses an existing ou
 
 ```bash
 base64 < "$HOME/.local/share/smart-search-macos-signing/smart-search.p12" \
-  | gh secret set SMART_SEARCH_MACOS_P12_BASE64 --repo konbakuyomu/smartsearch
-gh secret set SMART_SEARCH_MACOS_P12_PASSWORD --repo konbakuyomu/smartsearch
+  | gh secret set SMART_SEARCH_MACOS_P12_BASE64 --repo muqing-kg/smartsearch
+gh secret set SMART_SEARCH_MACOS_P12_PASSWORD --repo muqing-kg/smartsearch
 ```
 
 第二条命令会交互询问密码。公开指纹可从 JSON 复制到仓库 Variable。建议将公开 CER 与 JSON 另行提交到 `desktop/packaging/macos/`，供下载者核对；P12 与密码始终不入库。CI 导入时先核对 SHA-256，再允许使用私钥；相同证书名称不足以通过检查。

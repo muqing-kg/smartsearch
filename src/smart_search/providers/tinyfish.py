@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from .base import BaseSearchProvider
+from ..config import config
 from ..provider_errors import ProviderCallError, classify_provider_exception
 
 
@@ -91,7 +92,7 @@ class TinyFishSearchProvider(BaseSearchProvider):
         headers = {"X-API-Key": self.api_key, "Accept": "application/json"}
         try:
             timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
                 response = await client.get(self.api_url, headers=headers, params={"query": query})
                 response.raise_for_status()
                 payload = response.json()
@@ -158,7 +159,7 @@ class TinyFishFetchProvider:
         body = {"urls": [url], "format": "markdown"}
         try:
             timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
                 response = await client.post(self.api_url, headers=headers, json=body)
                 response.raise_for_status()
                 payload = response.json()

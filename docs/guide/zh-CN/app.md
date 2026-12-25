@@ -4,7 +4,7 @@
 
 ## 安装和打开
 
-在[发行页](https://github.com/konbakuyomu/smartsearch/releases/latest)下载适合系统与架构的安装包。Windows 安装到当前用户目录。App 提供原生界面和安装管理器，不内置 CLI。首页第一步自动查找用户的 Node.js / npm，也可手动选择 npm 文件。CLI 通过该 npm 安装，自带 Python 运行时；App 不下载 Node.js 或 Python。
+在[发行页](https://github.com/muqing-kg/smartsearch/releases/latest)下载适合系统与架构的安装包。Windows 安装到当前用户目录。App 提供原生界面和安装管理器，不内置 CLI。首页第一步自动查找用户的 Node.js / npm，也可手动选择 npm 文件。CLI 通过该 npm 安装，自带 Python 运行时；App 不下载 Node.js 或 Python。
 
 环境准备和完整 App/CLI 语言切换从 v0.1.21 起提供，“更新 Skills”页面从 v0.1.22 起提供，Windows 自签名和新透明图标从 v0.1.23 起提供。Windows 的 `-signed.exe` 包采用自签名，Windows 默认不信任该证书，仍可能弹出 SmartScreen 提示。先核对官方发行来源和[公开证书指纹](../../windows-signing.md)，再按系统允许的选项决定是否运行；这不等同永久信任证书，不需要关闭安全保护。旧 `-unsigned-test.exe` 包仍未签名；macOS 历史包使用 ad-hoc；配置作者证书后的包使用固定证书自签名，仍无 Developer ID 或公证，见 [macOS 签名](../../macos-signing.md)。macOS、Windows ARM64、干净机器完整使用和 DPI 矩阵尚未全部完成实机验收。
 

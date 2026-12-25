@@ -1,6 +1,6 @@
 # macOS 适配阶段记录
 
-分支：`codex/macos-native-adaptation`。上游：`konbakuyomu/smartsearch`；阶段提交推送至 `cr-zhichen/smartsearch`，全部适配完成且维护者验收后才向上游创建 PR。
+分支：`codex/macos-native-adaptation`。上游：`muqing-kg/smartsearch`；阶段提交推送至 `cr-zhichen/smartsearch`，全部适配完成且维护者验收后才向上游创建 PR。
 
 ## 分阶段交付
 

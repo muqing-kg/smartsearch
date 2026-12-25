@@ -1773,10 +1773,10 @@ private struct SettingsAboutView: View {
                     Text("Smart Search").font(.title2.weight(.semibold))
                     Text(L("版本 {0}", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("尚未读取")))
                         .foregroundStyle(.secondary)
-                    Text("konbakuyomu/smartsearch").font(.caption).foregroundStyle(.secondary)
+                    Text("muqing-kg/smartsearch").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 12)
-                Link(destination: URL(string: "https://github.com/konbakuyomu/smartsearch")!) {
+                Link(destination: URL(string: "https://github.com/muqing-kg/smartsearch")!) {
                     Label("GitHub", systemImage: "arrow.up.right")
                 }
                 .buttonStyle(.bordered)

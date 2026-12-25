@@ -162,13 +162,13 @@ jobs:
           tag_name="v${version}"
           target="$(git rev-parse HEAD)"
           # shellcheck disable=SC2016
-          notes_footer="$(printf '\n\n---\n\nnpm package: `%s@%s`\nnpm dist-tag: `%s`\nworkflow run: %s/%s/actions/runs/%s\n' '@konbakuyomu/smart-search' "$version" "$npm_tag" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          notes_footer="$(printf '\n\n---\n\nnpm package: `%s@%s`\nnpm dist-tag: `%s`\nworkflow run: %s/%s/actions/runs/%s\n' '@muqing-kg/smart-search' "$version" "$npm_tag" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           notes_file=".github/releases/v${version}.md"
           if [[ -f "$notes_file" ]]; then
             notes="$(cat "$notes_file")${notes_footer}"
           else
             # shellcheck disable=SC2016
-            notes="$(printf 'Release notes for `%s@%s`.\n' '@konbakuyomu/smart-search' "$version")${notes_footer}"
+            notes="$(printf 'Release notes for `%s@%s`.\n' '@muqing-kg/smart-search' "$version")${notes_footer}"
           fi
           create_release_args=()
           edit_release_args=()

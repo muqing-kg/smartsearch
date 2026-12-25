@@ -71,7 +71,7 @@ def run_resolver(base_version: str, versions: list[str]) -> str:
             "node",
             str(RESOLVER),
             "--package",
-            "@konbakuyomu/smart-search",
+            "@muqing-kg/smart-search",
             "--base",
             base_version,
             "--id",

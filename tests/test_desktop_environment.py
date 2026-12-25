@@ -190,7 +190,7 @@ def test_owned_npm_survives_app_absence_and_updates_its_own_prefix(tmp_path):
     (base / "environment.json").write_text(json.dumps({"node": str(node), "npm": str(npm), "python": str(base / "python")}))
     info = desktop_cli.managed_cli_info({}, base)
     assert info["can_update"] and info["manager"] == "npm"
-    assert desktop_cli.update_command(info, "0.1.21") == [str(node), str(npm), "install", "--global", "--prefix", str(prefix), "@konbakuyomu/smart-search@0.1.21"]
+    assert desktop_cli.update_command(info, "0.1.21") == [str(node), str(npm), "install", "--global", "--prefix", str(prefix), "@muqing-kg/smart-search@0.1.21"]
 
 
 @pytest.mark.asyncio

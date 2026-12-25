@@ -68,7 +68,7 @@ def hashes_at(dest, names):
 def _owner_identity(owner: str) -> str:
     # mise keeps one directory per version; its tool directory identifies the installation.
     for parent in Path(owner).parents:
-        if parent.name == "npm-konbakuyomu-smart-search" and parent.parent.name == "installs":
+        if parent.name == "npm-muqing-kg-smart-search" and parent.parent.name == "installs":
             return str(parent)
     return owner
 

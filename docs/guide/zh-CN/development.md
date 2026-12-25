@@ -46,7 +46,7 @@ git push origin vX.Y.Z
 
 发布收尾检查：
 
-1. 先读 `npm view @konbakuyomu/smart-search versions --json`、`npm view @konbakuyomu/smart-search dist-tags --json`、`gh release list --repo konbakuyomu/smartsearch --limit 100`。
+1. 先读 `npm view @muqing-kg/smart-search versions --json`、`npm view @muqing-kg/smart-search dist-tags --json`、`gh release list --repo muqing-kg/smartsearch --limit 100`。
 2. beta 发布必须保持 `latest` 不动，只移动 `next` 或指定的非 latest tag。
 3. 遇到 npm `E409`，先查版本是否已经发布，再串行重跑对应版本。
 4. 最后安装指定版本并运行 `smart-search --version`、`smart-search regression`、`smart-search smoke --mock --format json`。

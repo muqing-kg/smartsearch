@@ -16,7 +16,7 @@ const PRIVATE_FIELDS = new Set([
 
 const MAX_PROTOCOL_LINE_CHARS = 34 * 1024 * 1024
 
-function scrubPrivate(value) {
+export function scrubPrivate(value) {
   if (Array.isArray(value)) return value.map(scrubPrivate)
   if (!value || typeof value !== 'object') return value
   const result = {}

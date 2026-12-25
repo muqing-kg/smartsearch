@@ -133,9 +133,9 @@ def test_cli_discovery_never_triggers_npm_runtime_repair(tmp_path, monkeypatch):
     wrapper = tmp_path / "node_modules/.bin/smart-search.cmd"
     wrapper.parent.mkdir(parents=True)
     wrapper.write_text("must never run")
-    package = tmp_path / "node_modules/@konbakuyomu/smart-search"
+    package = tmp_path / "node_modules/@muqing-kg/smart-search"
     package.mkdir(parents=True)
-    (package / "package.json").write_text(json.dumps({"name": "@konbakuyomu/smart-search", "version": "0.1.1"}))
+    (package / "package.json").write_text(json.dumps({"name": "@muqing-kg/smart-search", "version": "0.1.1"}))
     monkeypatch.setattr("smart_search.desktop_backend.shutil.which", lambda _, **kwargs: str(wrapper))
     monkeypatch.setattr("smart_search.desktop_backend.subprocess.run", lambda *a, **k: pytest.fail("public wrapper was executed"))
     result = Backend(lambda _: None).cli_status()

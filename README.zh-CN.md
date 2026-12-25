@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/assets/branding/smart-search.png" alt="Smart Search" width="104">
+<img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/assets/branding/smart-search.png" alt="Smart Search" width="104">
 
 # Smart Search
 
@@ -10,25 +10,25 @@
 
 简体中文 | [English](README.md)
 
-[![npm](https://img.shields.io/npm/v/@konbakuyomu/smart-search?style=flat-square&color=4A62C9&label=npm)](https://www.npmjs.com/package/@konbakuyomu/smart-search)
-[![CI](https://img.shields.io/github/actions/workflow/status/konbakuyomu/smartsearch/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/konbakuyomu/smartsearch/actions/workflows/ci.yml)
-[![App](https://img.shields.io/badge/App-Windows%20%7C%20macOS-728CE2?style=flat-square)](https://github.com/konbakuyomu/smartsearch/releases/latest)
+[![npm](https://img.shields.io/npm/v/@muqing-kg/smart-search?style=flat-square&color=4A62C9&label=npm)](https://www.npmjs.com/package/@muqing-kg/smart-search)
+[![CI](https://img.shields.io/github/actions/workflow/status/muqing-kg/smartsearch/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/muqing-kg/smartsearch/actions/workflows/ci.yml)
+[![App](https://img.shields.io/badge/App-Windows%20%7C%20macOS-728CE2?style=flat-square)](https://github.com/muqing-kg/smartsearch/releases/latest)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-3C873A?style=flat-square)](https://nodejs.org/)
 [![Skills](https://img.shields.io/badge/Skills-17%20Agents-D97757?style=flat-square)](#支持的-ai-工具)
-[![License](https://img.shields.io/badge/license-MIT-2F9E4F?style=flat-square)](https://github.com/konbakuyomu/smartsearch/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-2F9E4F?style=flat-square)](https://github.com/muqing-kg/smartsearch/blob/main/LICENSE)
 
-[下载 App](https://github.com/konbakuyomu/smartsearch/releases/latest) · [使用手册](https://github.com/konbakuyomu/smartsearch/tree/main/docs/guide) · [Jev 选路说明](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md) · [反馈问题](https://github.com/konbakuyomu/smartsearch/issues)
+[下载 App](https://github.com/muqing-kg/smartsearch/releases/latest) · [使用手册](https://github.com/muqing-kg/smartsearch/tree/main/docs/guide) · [Jev 选路说明](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md) · [反馈问题](https://github.com/muqing-kg/smartsearch/issues)
 
 [看效果](#看效果) · [快速开始](#快速开始) · [平时怎么用](#平时怎么用) · [工作原理](#工作原理) · [服务商](#能力与服务商) · [命令](#常用命令) · [常见问题](#常见问题)
 
-<code>npm install -g @konbakuyomu/smart-search@latest</code>
+<code>npm install -g @muqing-kg/smart-search@latest</code>
 
 </div>
 
 <br>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/jev-routing.gif" alt="同一个问题：左边内置搜索还在转圈，右边 Smart Search 由 Jev 给候选渠道打分，派发最合适的一个，拿回来源" width="100%">
+  <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/jev-routing.gif" alt="同一个问题：左边内置搜索还在转圈，右边 Smart Search 由 Jev 给候选渠道打分，派发最合适的一个，拿回来源" width="100%">
 </p>
 <p align="center"><sub>同一个问题，左边是内置搜索，右边是 Smart Search：Jev 给每个已配置的渠道打分，只派发过线的最高一个。图中数值为示例。</sub></p>
 
@@ -59,17 +59,17 @@ App 只负责管理；关掉 App 后，AI 仍会按 Skill 里的说明调用 CLI
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/ask-ai.gif" alt="在 AI 工具里说「用 Smart Search 查…」，AI 先搜索，再读原网页，回答带来源">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/ask-ai.gif" alt="在 AI 工具里说「用 Smart Search 查…」，AI 先搜索，再读原网页，回答带来源">
       <p><b>在 AI 里直接问</b><br><sub>说清三件事：用 Smart Search 查、读相关页面、给出来源。AI 先搜索，再读原网页，回答里附上来源。</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/app-setup.gif" alt="在 App 的服务商页面填写 Exa API Key，测试通过后保存">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/app-setup.gif" alt="在 App 的服务商页面填写 Exa API Key，测试通过后保存">
       <p><b>在 App 里配置服务商</b><br><sub>选服务商、粘贴 Key，先测试（会发一次真实请求），通过后保存。</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/app-search.gif" alt="在 App 的搜索与研究页面搜索，结果和来源链接一起显示">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/app-search.gif" alt="在 App 的搜索与研究页面搜索，结果和来源链接一起显示">
       <p><b>在 App 里搜索</b><br><sub>「搜索与研究」页选工具、填问题，结果和来源链接一起给，可以复制或导出。</sub></p>
     </td>
     <td width="50%" valign="top">
@@ -99,22 +99,22 @@ https://github.com/user-attachments/assets/915cb409-e012-4aa4-8910-3d213f732386
 
 ### 用 App（推荐）
 
-1. **安装 App，装好 CLI。** 在[发行页](https://github.com/konbakuyomu/smartsearch/releases/latest)下载适合系统的安装包。打开后，「概览」第一步会查找本机的 npm（也可以手动指定路径），点「安装 CLI」即可安装并连接独立 CLI。Windows 上有 WSL 发行版时，按钮按环境分开：「安装到 Windows」「安装到 WSL <发行版>」（WSL 里需要 Node.js 18 或更新版本）。
+1. **安装 App，装好 CLI。** 在[发行页](https://github.com/muqing-kg/smartsearch/releases/latest)下载适合系统的安装包。打开后，「概览」第一步会查找本机的 npm（也可以手动指定路径），点「安装 CLI」即可安装并连接独立 CLI。Windows 上有 WSL 发行版时，按钮按环境分开：「安装到 Windows」「安装到 WSL <发行版>」（WSL 里需要 Node.js 18 或更新版本）。
 2. **配置服务商。** 打开「服务商」，为主搜索、文档检索、网页抓取各选一个服务商，填 API Key，点「测试」确认可用后「保存更改」。页面上有每家「申请 Key」的入口。最少配一个检索渠道就能用；三类都配上，选路时可选的渠道更多。
 3. **打开 Jev 选路（可选）。** 在「服务商 → 意图路由」填 TypeSafe API Key。路由模式默认是「JEV 语义路由」；不填 Key 时会按本地规则选路。
 4. **接入 AI 工具。** 打开「更新 Skills」，勾选你用的 Agent（默认是 Codex、Claude Code、Cursor），点「更新所选 Skills」。内容不同的文件会先备份，额外文件保留。更新后重新打开 Agent 会话，就可以开始问了。
 
-逐页说明见 [App 配置与使用](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/app.md)。
+逐页说明见 [App 配置与使用](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/app.md)。
 
 ### 只用终端
 
 ```sh
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search setup          # 终端向导；也可以用 smart-search ui 打开本地配置页
 smart-search doctor --format json
 ```
 
-新版 npm CLI 只需要 Node.js 18+；平台包自带 Python 运行时，不使用你安装的 Python。用 uv 从源码安装或固定 Python 版本，见 [CLI 安装](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/cli.md#cli-安装)。
+新版 npm CLI 只需要 Node.js 18+；平台包自带 Python 运行时，不使用你安装的 Python。用 uv 从源码安装或固定 Python 版本，见 [CLI 安装](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/cli.md#cli-安装)。
 
 ## 平时怎么用
 
@@ -158,7 +158,7 @@ flowchart LR
 - **没有 Jev 也能用。** 没填 TypeSafe Key 或得不到有效判断时，默认（`--fallback auto`）按本地能力规则选路并标记降级；`--fallback off` 则直接报错。显式的 `local` 模式从不调用 Jev。
 - **预算有上限。** 在线研究的 quick / standard / deep 上限分别是 2 / 3 / 10 轮、每轮 1 / 2 / 10 个渠道，同时受 Jev 设置约束（默认最多 3 轮、每轮 3 个渠道）；证据够了会提前停止。
 
-阈值是初始策略，不保证判断一定正确。完整说明、配置项和输出字段见 [Jev 多渠道路由](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md)。
+阈值是初始策略，不保证判断一定正确。完整说明、配置项和输出字段见 [Jev 多渠道路由](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md)。
 
 ## 能力与服务商
 
@@ -190,7 +190,7 @@ Skills 可以装进 17 个目标：Codex、Claude Code、Cursor、OpenCode、Git
 | `smart-search setup` / `smart-search ui` | 终端向导 / 临时的本地配置页 |
 | `smart-search skills status` / `skills update` | 检查、同步已安装的 Skills |
 
-全部命令见 [完整命令参考](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/cli-reference.md)。
+全部命令见 [完整命令参考](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/cli-reference.md)。
 
 ## 常见问题
 
@@ -239,7 +239,7 @@ Windows 的 `-signed.exe` 安装包使用自签名证书，仍可能出现 Smart
 <details>
 <summary><strong>App 和 CLI 怎么更新？</strong></summary>
 
-两者分别更新。App 每次启动时检查，有新版本会弹窗询问；也可以在「设置与关于 → App 更新」检查并下载，确认后才下载；CLI 在「概览 → 1. 准备本地环境」更新，或运行 `npm install -g @konbakuyomu/smart-search@latest`。CLI 升级后会维护已接入的 Skills，并保留个人修改。
+两者分别更新。App 每次启动时检查，有新版本会弹窗询问；也可以在「设置与关于 → App 更新」检查并下载，确认后才下载；CLI 在「概览 → 1. 准备本地环境」更新，或运行 `npm install -g @muqing-kg/smart-search@latest`。CLI 升级后会维护已接入的 Skills，并保留个人修改。
 
 </details>
 
@@ -255,20 +255,20 @@ Windows 的 `-signed.exe` 安装包使用自签名证书，仍可能出现 Smart
 
 | 主题 | 链接 |
 | --- | --- |
-| App 配置与使用 | [docs/guide/zh-CN/app.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/app.md) |
-| CLI 使用指南 | [docs/guide/zh-CN/cli.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/cli.md) |
-| 服务商与配置 | [docs/guide/zh-CN/configuration.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/configuration.md) |
-| 搜索、研究与证据 | [docs/guide/zh-CN/research.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/research.md) |
-| Jev 多渠道路由 | [docs/jev-routing.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md) |
-| 排障 | [docs/guide/zh-CN/troubleshooting.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/troubleshooting.md) |
-| 开发与发布 | [docs/guide/zh-CN/development.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/zh-CN/development.md) |
+| App 配置与使用 | [docs/guide/zh-CN/app.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/app.md) |
+| CLI 使用指南 | [docs/guide/zh-CN/cli.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/cli.md) |
+| 服务商与配置 | [docs/guide/zh-CN/configuration.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/configuration.md) |
+| 搜索、研究与证据 | [docs/guide/zh-CN/research.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/research.md) |
+| Jev 多渠道路由 | [docs/jev-routing.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md) |
+| 排障 | [docs/guide/zh-CN/troubleshooting.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/troubleshooting.md) |
+| 开发与发布 | [docs/guide/zh-CN/development.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/zh-CN/development.md) |
 
 ## 致谢
 
 感谢 [LINUX DO](https://linux.do/) 社区的反馈和讨论。
 
-[![Star History Chart](https://api.star-history.com/svg?repos=konbakuyomu/smartsearch&type=Date)](https://www.star-history.com/#konbakuyomu/smartsearch&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=muqing-kg/smartsearch&type=Date)](https://www.star-history.com/#muqing-kg/smartsearch&Date)
 
 ## 许可证
 
-本项目采用 [MIT](https://github.com/konbakuyomu/smartsearch/blob/main/LICENSE) 许可。动画中的 Clawd 是 Anthropic 吉祥物的非官方同人形象，与 Anthropic 无关，也未获其认可。
+本项目采用 [MIT](https://github.com/muqing-kg/smartsearch/blob/main/LICENSE) 许可。动画中的 Clawd 是 Anthropic 吉祥物的非官方同人形象，与 Anthropic 无关，也未获其认可。

@@ -1030,6 +1030,38 @@ async def test_research_cancels_straggler_after_first_nonempty_result(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_research_straggler_grace_is_measured_from_phase_start(monkeypatch, configured):
+    from smart_search import jev_search
+
+    monkeypatch.setattr(jev_search, "STRAGGLER_GRACE_SECONDS", 0.05)
+    monkeypatch.setenv("ZHIPU_API_KEY", "zhipu-secret")
+    scripted_jev(monkeypatch, [{"exa:search", "zhipu:search"}], [{"useful": 0.95, "sufficient": 0.95}])
+    original_wait = asyncio.wait
+    timeouts = []
+
+    async def record_wait(*args, **kwargs):
+        if "timeout" in kwargs:
+            timeouts.append(kwargs["timeout"])
+        return await original_wait(*args, **kwargs)
+
+    async def exa(*args, **kwargs):
+        await asyncio.sleep(0.15)
+        return {"ok": True, "results": [hit("Useful evidence after the grace period")]}
+
+    async def zhipu(*args, **kwargs):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(asyncio, "wait", record_wait)
+    monkeypatch.setattr(service, "exa_search", exa)
+    monkeypatch.setattr(service, "zhipu_search", zhipu)
+    result = await asyncio.wait_for(run_loop("question"), 1)
+
+    assert result["ok"]
+    assert len(timeouts) == 1
+    assert timeouts[0] <= 0.01
+
+
+@pytest.mark.asyncio
 async def test_research_waits_for_search_model_past_straggler_grace(monkeypatch, configured):
     from smart_search import jev_search
 

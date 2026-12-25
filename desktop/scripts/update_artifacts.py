@@ -10,7 +10,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 
-REPOSITORY = "konbakuyomu/smartsearch"
+REPOSITORY = "muqing-kg/smartsearch"
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 MACOS_ARCHITECTURES = ("universal", "arm64", "x86_64")
 

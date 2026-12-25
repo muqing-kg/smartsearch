@@ -45,14 +45,14 @@ PY
   cp "${old[0]}" "$staging/"
   has_baseline=true
 fi
-prefix="https://github.com/konbakuyomu/smartsearch/releases/download/v$version/"
+prefix="https://github.com/muqing-kg/smartsearch/releases/download/v$version/"
 if [[ -n "${SMART_SEARCH_TEST_DOWNLOAD_PREFIX:-}" ]]; then
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :SSUpdateTestBuild' "$app/Contents/Info.plist")" == true ]]
   [[ "$SMART_SEARCH_TEST_DOWNLOAD_PREFIX" == http://127.0.0.1:*/* ]]
   prefix="$SMART_SEARCH_TEST_DOWNLOAD_PREFIX"
 fi
 "$tools/bin/generate_appcast" --ed-key-file "$key_file" --download-url-prefix "$prefix" \
-  --link 'https://github.com/konbakuyomu/smartsearch/releases' --versions "$version" \
+  --link 'https://github.com/muqing-kg/smartsearch/releases' --versions "$version" \
   --maximum-versions 1 --maximum-deltas 1 "$staging"
 feeds=("$staging"/*.xml)
 [[ ${#feeds[@]} -eq 1 ]]

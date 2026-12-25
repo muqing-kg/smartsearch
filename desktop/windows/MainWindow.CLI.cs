@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         actions.Add(ActionButton(L("环境详情…"), ShowCliSettingsAsync));
         if (detected && _cliManager.Selected?.Compatible != true)
         {
-            actions.Add(new HyperlinkButton { Content = L("手动下载 CLI"), NavigateUri = new Uri("https://github.com/konbakuyomu/smartsearch/releases/latest") });
+            actions.Add(new HyperlinkButton { Content = L("手动下载 CLI"), NavigateUri = new Uri("https://github.com/muqing-kg/smartsearch/releases/latest") });
             actions.Add(ActionButton(L("选择已有 CLI…"), ChooseCliAsync, enabled: () => !CliBlocked));
         }
         state.Children.Add(StepHeader(title, CliStatus(), actions.ToArray()));
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
             content.Children.Add(Section("WSL", wsl));
         }
         content.Children.Add(ActionRow(DeferredAction(L("选择已有 CLI…"), ChooseCliAsync, !blocked),
-            new HyperlinkButton { Content = L("手动下载 CLI"), NavigateUri = new Uri("https://github.com/konbakuyomu/smartsearch/releases/latest") }));
+            new HyperlinkButton { Content = L("手动下载 CLI"), NavigateUri = new Uri("https://github.com/muqing-kg/smartsearch/releases/latest") }));
         content.Children.Add(Secondary(L("独立下载包解压后选择 smart-search 可执行文件，并保留同目录的运行文件。手动安装由你自行更新。")));
         var environment = new StackPanel { Spacing = 8 };
         environment.Children.Add(SectionHeading(L("npm 环境")));

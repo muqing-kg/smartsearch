@@ -837,6 +837,28 @@ async def test_parse_completion_response_falls_back_to_sse():
 
 
 @pytest.mark.asyncio
+async def test_responses_non_stream_parses_sse_with_event_lines():
+    provider = OpenAICompatibleSearchProvider(
+        "https://api.example.com/v1", "test-key", "test-model", api_mode="responses",
+    )
+    response = DummyResponse(
+        text=(
+            "event: response.created\n"
+            'data: {"type":"response.created","response":{"status":"in_progress"}}\n\n'
+            "event: response.output_text.delta\n"
+            'data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"hello"}\n\n'
+            "event: response.completed\n"
+            'data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}]}}\n\n'
+        ),
+        json_error=ValueError("not json"),
+    )
+
+    result = await provider._parse_completion_response(response)
+
+    assert result == "hello"
+
+
+@pytest.mark.asyncio
 async def test_parse_completion_response_empty_choices():
     """Empty choices are not a successful answer."""
     provider = OpenAICompatibleSearchProvider("https://api.example.com", "test-key", "test-model")

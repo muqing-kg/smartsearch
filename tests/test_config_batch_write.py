@@ -137,3 +137,18 @@ def test_empty_value_clears_without_tripping_validation(cfg):
     # Every getter reads an empty value as "unset", so saving one must stay legal.
     cfg.set_config_value("EXA_TIMEOUT_SECONDS", "")
     assert json.loads(cfg.config_file.read_text(encoding="utf-8"))["EXA_TIMEOUT_SECONDS"] == ""
+
+
+def test_invalid_provider_timeout_environment_does_not_break_status(cfg, monkeypatch):
+    monkeypatch.setenv("TAVILY_TIMEOUT_SECONDS", "not-a-number")
+
+    info = cfg.get_config_info()
+
+    assert info["TAVILY_TIMEOUT_SECONDS"] == 30.0
+    assert any("TAVILY_TIMEOUT_SECONDS" in error for error in info["config_parameter_errors"])
+
+
+def test_short_keys_are_not_partially_disclosed(cfg):
+    assert cfg._mask_api_key("123456789") == "***"
+    assert cfg._mask_api_key("123456789012") == "***"
+    assert cfg._mask_api_key("1234567890abcdef") == "1234********cdef"

@@ -764,7 +764,10 @@ async def search(
                         done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
                         if any(not task.cancelled() and task.result() for task in done):
                             if pending:
-                                _, pending = await asyncio.wait(pending, timeout=max(STRAGGLER_GRACE_SECONDS, time.monotonic() - phase_start))
+                                _, pending = await asyncio.wait(
+                                    pending,
+                                    timeout=max(0.0, STRAGGLER_GRACE_SECONDS - (time.monotonic() - phase_start)),
+                                )
                             # Page readers and search models keep the retrieval
                             # budget. A quick index hit cannot cancel verification.
                             required = {task for task in pending if tasks[task]["operation"] == "fetch" or tasks[task]["capability"] == "main_search"}

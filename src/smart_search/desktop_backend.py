@@ -28,7 +28,7 @@ from .ui_metadata import CONFIG_FIELDS
 
 PROTOCOL_VERSION = 1
 MAX_LINE = 2 * 1024 * 1024
-RELEASE_URL = "https://github.com/konbakuyomu/smartsearch/releases"
+RELEASE_URL = "https://github.com/muqing-kg/smartsearch/releases"
 
 
 def engine_command(*arguments):

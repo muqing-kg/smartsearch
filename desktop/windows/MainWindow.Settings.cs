@@ -21,10 +21,10 @@ public sealed partial class MainWindow
         var product = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         product.Children.Add(SectionHeading("Smart Search"));
         product.Children.Add(Secondary(L("版本 {0}", _appUpdater.CurrentVersion)));
-        product.Children.Add(Secondary("konbakuyomu/smartsearch"));
+        product.Children.Add(Secondary("muqing-kg/smartsearch"));
         Grid.SetColumn(product, 1);
         identity.Children.Add(product);
-        var project = new HyperlinkButton { Content = "GitHub", NavigateUri = new Uri("https://github.com/konbakuyomu/smartsearch"), VerticalAlignment = VerticalAlignment.Center };
+        var project = new HyperlinkButton { Content = "GitHub", NavigateUri = new Uri("https://github.com/muqing-kg/smartsearch"), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(project, 2);
         identity.Children.Add(project);
         panel.Children.Add(Card(identity));
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         updates.Children.Add(ActionRow(
             ActionButton(L("检查更新"), async () =>
             {
-                if (!_appUpdater.Installed) await Launcher.LaunchUriAsync(new Uri("https://github.com/konbakuyomu/smartsearch/releases/latest"));
+                if (!_appUpdater.Installed) await Launcher.LaunchUriAsync(new Uri("https://github.com/muqing-kg/smartsearch/releases/latest"));
                 else if (AppUpdateOffered) await InstallUpdateAsync();
                 else await CheckNativeAppAsync();
             }, primary: true,

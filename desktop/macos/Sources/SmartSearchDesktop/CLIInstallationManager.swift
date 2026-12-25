@@ -77,7 +77,7 @@ final class CLIInstallationManager: ObservableObject {
         guard let selected, Self.validVersion(selected.version), Self.validVersion(latestVersion) else { return false }
         return selected.version.compare(latestVersion, options: .numeric) == .orderedAscending
     }
-    private static let package = "@konbakuyomu/smart-search"
+    private static let package = "@muqing-kg/smart-search"
     private let preferences: UserDefaults
     private let initialSearchPath: String?
     private let versionLoader: (() async throws -> String)?
@@ -383,8 +383,8 @@ final class CLIInstallationManager: ObservableObject {
         let scope = package.deletingLastPathComponent()
         let modules = scope.deletingLastPathComponent()
         let tool = modules.deletingLastPathComponent().deletingLastPathComponent()
-        guard package.lastPathComponent == "smart-search", scope.lastPathComponent == "@konbakuyomu",
-              modules.lastPathComponent == "node_modules", tool.lastPathComponent == "npm-konbakuyomu-smart-search" else { return nil }
+        guard package.lastPathComponent == "smart-search", scope.lastPathComponent == "@muqing-kg",
+              modules.lastPathComponent == "node_modules", tool.lastPathComponent == "npm-muqing-kg-smart-search" else { return nil }
         return tool.standardized.path
     }
 

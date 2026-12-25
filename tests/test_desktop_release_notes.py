@@ -36,7 +36,7 @@ def test_downloads_keep_original_notes_and_only_link_existing_assets(notes, asse
     output = notes.with_downloads(original, "1.2.3", assets)
     assert output.endswith(original)
     assert notes.with_downloads(output, "1.2.3", assets) == output
-    links = re.findall(r"\]\(https://github.com/konbakuyomu/smartsearch/releases/download/v1\.2\.3/([^)]*)\)", output)
+    links = re.findall(r"\]\(https://github.com/muqing-kg/smartsearch/releases/download/v1\.2\.3/([^)]*)\)", output)
     assert len(links) == 10
     assert {path.name for path in assets.iterdir() if path.suffix != ".json"} == set(links)
     assert "fixed self-signed certificate" in output

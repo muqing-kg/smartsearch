@@ -7,7 +7,7 @@ namespace SmartSearch.Desktop;
 
 internal sealed class AppUpdater
 {
-    internal const string Repository = "https://github.com/konbakuyomu/smartsearch";
+    internal const string Repository = "https://github.com/muqing-kg/smartsearch";
     private readonly UpdateManager _manager;
     private UpdateInfo? _update;
     internal bool Installed => _manager.IsInstalled;

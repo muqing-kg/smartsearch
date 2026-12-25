@@ -46,14 +46,14 @@ if (Environment.GetEnvironmentVariable("SMART_SEARCH_WSL_FIXTURE") is { } wslFix
         if (File.Exists(installed) && JsonSerializer.Deserialize<string[]>(File.ReadAllText(installed)) is [var installedNode, var installedPrefix])
         {
             Console.WriteLine(JsonSerializer.Serialize(new { product = "smart-search", version = "1.2.4", desktop_protocol_version = 1,
-                launch_command = new[] { installedNode, installedPrefix + "/lib/node_modules/@konbakuyomu/smart-search/npm/bin/smart-search.js" } }));
+                launch_command = new[] { installedNode, installedPrefix + "/lib/node_modules/@muqing-kg/smart-search/npm/bin/smart-search.js" } }));
             return;
         }
         Console.WriteLine((distribution, mode) switch
         {
-            ("Debian", "-lc") => """{"product":"smart-search","version":"1.2.3","desktop_protocol_version":1,"launch_command":["/usr/bin/node","/usr/lib/node_modules/@konbakuyomu/smart-search/npm/bin/smart-search.js"]}""",
-            ("Ubuntu-24.04", "-ic") => """{"product":"smart-search","version":"1.2.4","desktop_protocol_version":1,"launch_command":["/home/u/.nvm/versions/node/v22.0.0/bin/node","/home/u/.nvm/versions/node/v22.0.0/lib/node_modules/@konbakuyomu/smart-search/npm/bin/smart-search.js"]}""",
-            ("Old", _) => "smart-search-node=/home/o/node/bin/node\nsmart-search-root=/home/o/node/lib/node_modules/@konbakuyomu/smart-search\n" + """{"product":"smart-search","legacy":true,"version":"1.2.2"}""",
+            ("Debian", "-lc") => """{"product":"smart-search","version":"1.2.3","desktop_protocol_version":1,"launch_command":["/usr/bin/node","/usr/lib/node_modules/@muqing-kg/smart-search/npm/bin/smart-search.js"]}""",
+            ("Ubuntu-24.04", "-ic") => """{"product":"smart-search","version":"1.2.4","desktop_protocol_version":1,"launch_command":["/home/u/.nvm/versions/node/v22.0.0/bin/node","/home/u/.nvm/versions/node/v22.0.0/lib/node_modules/@muqing-kg/smart-search/npm/bin/smart-search.js"]}""",
+            ("Old", _) => "smart-search-node=/home/o/node/bin/node\nsmart-search-root=/home/o/node/lib/node_modules/@muqing-kg/smart-search\n" + """{"product":"smart-search","legacy":true,"version":"1.2.2"}""",
             ("Arch", "-ic") => "smart-search-node=/home/a/node/bin/node\n" + """{"missing":true}""",
             // A CLI from before launch_command, reached through a wrapper script rather than an npm link.
             ("Wrapped", _) => "smart-search-node=/home/w/node/bin/node\n" + """{"product":"smart-search","version":"1.2.3","desktop_protocol_version":1}""",
@@ -79,13 +79,13 @@ if (Environment.GetEnvironmentVariable("SMART_SEARCH_WSL_FIXTURE") is { } wslFix
     File.WriteAllText(installed, JsonSerializer.Serialize(new[] { node, operation[Array.IndexOf(operation, "--prefix") + 1] }));
     return;
 }
-var miseInstall = Path.Combine("mise", "installs", "npm-konbakuyomu-smart-search", "1.2.3");
+var miseInstall = Path.Combine("mise", "installs", "npm-muqing-kg-smart-search", "1.2.3");
 if (Environment.GetEnvironmentVariable("SMART_SEARCH_MISE_FIXTURE") is { } fixture && args[0] is "which" or "ls" or "config" or "use")
 {
     var install = Path.Combine(fixture, miseInstall);
-    var package = Path.Combine(install, "node_modules", "@konbakuyomu", "smart-search");
+    var package = Path.Combine(install, "node_modules", "@muqing-kg", "smart-search");
     var node = Path.Combine(fixture, "npm 2 & space", "node.exe");
-    if (args[0] == "which") Console.WriteLine(args.Contains("--plugin") ? "npm:@konbakuyomu/smart-search" : args.Last() == "node" ? node : Path.Combine(package, "npm", "bin", "smart-search.js"));
+    if (args[0] == "which") Console.WriteLine(args.Contains("--plugin") ? "npm:@muqing-kg/smart-search" : args.Last() == "node" ? node : Path.Combine(package, "npm", "bin", "smart-search.js"));
     if (args[0] == "ls") Console.WriteLine(JsonSerializer.Serialize(new[] { new { version = "1.2.3", requested_version = "1.2.3", active = true, installed = true, install_path = install, source = new { type = "mise.toml", path = Path.Combine(fixture, "global.toml") } } }));
     if (args[0] == "config") Console.WriteLine("version = \"1.2.3\"\nallow_low_downloads = \"true\"");
     if (args[0] == "use")
@@ -152,7 +152,7 @@ Check(relaunched.RestoreLastDetection() && relaunched.Selected is { Compatible: 
     "A launch restores the last detection without detecting again");
 Check(await relaunched.RedetectAsync(quietly: true) == CLIInstallationManager.Redetection.Unchanged && relaunched.Selected?.Version == "1.2.4",
     "Detecting again in the background finds the same CLI");
-var secondManifest = Path.Combine(second, "node_modules", "@konbakuyomu", "smart-search", "package.json");
+var secondManifest = Path.Combine(second, "node_modules", "@muqing-kg", "smart-search", "package.json");
 File.WriteAllText(secondManifest, File.ReadAllText(secondManifest).Replace("1.2.4", "1.2.5"));
 Check(await relaunched.RedetectAsync(quietly: true) == CLIInstallationManager.Redetection.Changed && relaunched.Selected?.Version == "1.2.4",
     "A CLI changed outside the App is held back while the old one still runs");
@@ -171,8 +171,8 @@ await manager.UninstallAsync();
 Check(!new CLIInstallationManager(Path.Combine(root, "state"), first + Path.PathSeparator + second, Load, () => now).RestoreLastDetection(),
     "A launch does not restore a detection whose CLI is gone");
 var arguments = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(second, "operations.json")))!;
-Check(arguments.SequenceEqual(["uninstall", "--global", "--prefix", second, "@konbakuyomu/smart-search"]), "Scoped uninstall arguments");
-Check(File.Exists(Path.Combine(first, "node_modules", "@konbakuyomu", "smart-search", "package.json")), "Other npm installation changed");
+Check(arguments.SequenceEqual(["uninstall", "--global", "--prefix", second, "@muqing-kg/smart-search"]), "Scoped uninstall arguments");
+Check(File.Exists(Path.Combine(first, "node_modules", "@muqing-kg", "smart-search", "package.json")), "Other npm installation changed");
 
 // Run the real manager against a native fake mise process, without touching global tools.
 var fakeBin = Path.Combine(root, "mise bin");
@@ -180,8 +180,8 @@ Directory.CreateDirectory(fakeBin);
 foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "CLIManagementCheck.*"))
     File.Copy(file, Path.Combine(fakeBin, Path.GetFileName(file)), overwrite: true);
 File.Copy(Path.Combine(AppContext.BaseDirectory, "CLIManagementCheck.exe"), Path.Combine(fakeBin, "mise.exe"), overwrite: true);
-var misePackage = Path.Combine(root, miseInstall, "node_modules", "@konbakuyomu", "smart-search");
-var savedPackage = Path.Combine(second, "node_modules", "@konbakuyomu", "smart-search.uninstalled");
+var misePackage = Path.Combine(root, miseInstall, "node_modules", "@muqing-kg", "smart-search");
+var savedPackage = Path.Combine(second, "node_modules", "@muqing-kg", "smart-search.uninstalled");
 foreach (var file in Directory.GetFiles(savedPackage, "*", SearchOption.AllDirectories))
 {
     var destination = Path.Combine(misePackage, Path.GetRelativePath(savedPackage, file));
@@ -199,7 +199,7 @@ try
     Directory.CreateDirectory(upgradedState);
     File.WriteAllText(Path.Combine(upgradedState, "cli-npm-state.json"), JsonSerializer.Serialize(new
     {
-        selectedId = Path.Combine(root, "mise", "installs", "npm-konbakuyomu-smart-search", "1.2.2", "node_modules", "@konbakuyomu", "smart-search")
+        selectedId = Path.Combine(root, "mise", "installs", "npm-muqing-kg-smart-search", "1.2.2", "node_modules", "@muqing-kg", "smart-search")
     }));
     var upgraded = new CLIInstallationManager(upgradedState, fakeBin + Path.PathSeparator + second, Load);
     await upgraded.DiscoverAsync();
@@ -211,7 +211,7 @@ try
     Directory.CreateDirectory(unrelatedState);
     File.WriteAllText(Path.Combine(unrelatedState, "cli-npm-state.json"), JsonSerializer.Serialize(new
     {
-        selectedId = Path.Combine(root, "elsewhere", "node_modules", "@konbakuyomu", "smart-search")
+        selectedId = Path.Combine(root, "elsewhere", "node_modules", "@muqing-kg", "smart-search")
     }));
     var unrelated = new CLIInstallationManager(unrelatedState, fakeBin + Path.PathSeparator + second, Load);
     await unrelated.DiscoverAsync();
@@ -224,7 +224,7 @@ try
     await mise.InstallOrRepairAsync("1.2.4");
     Check(mise.Selected is { Source: "mise", Version: "1.2.4", Compatible: true }, "Mise update and reconnect");
     var use = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(root, "mise-operations.json")))!;
-    Check(use.SequenceEqual(["use", "--global", "--pin", "--tool-option", "allow_low_downloads=\"true\"", "npm:@konbakuyomu/smart-search@1.2.4"]), "Mise owns updates");
+    Check(use.SequenceEqual(["use", "--global", "--pin", "--tool-option", "allow_low_downloads=\"true\"", "npm:@muqing-kg/smart-search@1.2.4"]), "Mise owns updates");
     mise.SetCliPath(Path.Combine(root, "missing", "smart-search.exe"));
     await mise.DiscoverAsync();
     Check(mise.Selected is null && !mise.CanInstall && mise.Message.Length > 0, "Missing explicit CLI must not silently switch to mise/npm");
@@ -246,7 +246,7 @@ try
     Check(!File.ReadAllText(probes).Contains("Ubuntu") && !File.ReadAllText(probes).Contains("docker"), "Never start a stopped or Docker distribution on ordinary discovery");
     Check(wslOnly.StoppedWslDistributions.SequenceEqual(["Ubuntu-24.04"]) && wslOnly.WslDistributions.Count == 6, "Report stopped distributions without probing them");
     Check(wslOnly.Selected is { Id: "wsl://Debian", Compatible: true, CanManage: false, InWsl: true } debian &&
-        debian.Executable == fakeWsl && debian.Arguments.SequenceEqual(["-d", "Debian", "--cd", "~", "--exec", "/usr/bin/node", "/usr/lib/node_modules/@konbakuyomu/smart-search/npm/bin/smart-search.js"]) &&
+        debian.Executable == fakeWsl && debian.Arguments.SequenceEqual(["-d", "Debian", "--cd", "~", "--exec", "/usr/bin/node", "/usr/lib/node_modules/@muqing-kg/smart-search/npm/bin/smart-search.js"]) &&
         debian.Environment["WSL_UTF8"] == "1" && debian.Title == "WSL Debian · 1.2.3" && debian.Note.Contains("sudo"), "Use the only CLI found, in WSL, launched without a shell; a root-owned npm prefix is left to the terminal");
     Check(wslOnly.Installations.Single(item => item.Id == "wsl://Old") is { Compatible: false, CanManage: true, Version: "1.2.2", Prefix: "/home/o/node", Note.Length: > 0 },
         "An old npm CLI in WSL is shown as needing an update, and the App can update it");
@@ -290,22 +290,22 @@ try
     var wslInstall = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(root, "wsl-operations.json")))!;
     Check(wslManaged.Selected is { Id: "wsl://Old", Version: "1.2.4", Compatible: true } &&
         wslInstall[..7].SequenceEqual(["-d", "Old", "--cd", "~", "--exec", "bash", "-lc"]) && wslInstall[8..].SequenceEqual(["smart-search", "/home/o/node/bin/node",
-            "/home/o/node/lib/node_modules/npm/bin/npm-cli.js", "install", "--global", "--prefix", "/home/o/node", "--include=optional", "@konbakuyomu/smart-search@1.2.4"]),
+            "/home/o/node/lib/node_modules/npm/bin/npm-cli.js", "install", "--global", "--prefix", "/home/o/node", "--include=optional", "@muqing-kg/smart-search@1.2.4"]),
         "Update an old WSL CLI in its own prefix, without a shell parsing the arguments: " + JsonSerializer.Serialize(wslInstall));
     await wslManaged.InstallOrRepairAsync("1.2.4", "wsl://Arch");
     wslInstall = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(root, "wsl-operations.json")))!;
     Check(wslManaged.Selected?.Id == "wsl://Old" && wslManaged.Installations.Single(item => item.Id == "wsl://Arch") is { Version: "1.2.4", Compatible: true } &&
-        wslManaged.InstallTargets.All(item => item.Id != "wsl://Arch") && wslInstall[6] == "-ic" && wslInstall[^4..].SequenceEqual(["--prefix", "/home/a/.npm-global", "--include=optional", "@konbakuyomu/smart-search@1.2.4"]),
+        wslManaged.InstallTargets.All(item => item.Id != "wsl://Arch") && wslInstall[6] == "-ic" && wslInstall[^4..].SequenceEqual(["--prefix", "/home/a/.npm-global", "--include=optional", "@muqing-kg/smart-search@1.2.4"]),
         "Install into another distribution with npm's own global prefix and keep the current choice");
     await wslManaged.InstallOrRepairAsync("1.2.4", "wsl://Wrapped");
     wslInstall = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(root, "wsl-operations.json")))!;
     Check(wslManaged.Installations.Single(item => item.Id == "wsl://Wrapped") is { Version: "1.2.4", Compatible: true } &&
-        wslInstall[^4..].SequenceEqual(["--prefix", "/home/w/node", "--include=optional", "@konbakuyomu/smart-search@1.2.4"]), "Update a wrapped older CLI in place");
+        wslInstall[^4..].SequenceEqual(["--prefix", "/home/w/node", "--include=optional", "@muqing-kg/smart-search@1.2.4"]), "Update a wrapped older CLI in place");
 
     // Windows without a CLI is a target too, while a CLI in WSL stays selected.
     var windowsTarget = new CLIInstallationManager(Path.Combine(root, "windows target state"), second, Load, wslPath: fakeWsl);
     await windowsTarget.DiscoverAsync();
-    var windowsRoot = Path.Combine(second, "node_modules", "@konbakuyomu", "smart-search");
+    var windowsRoot = Path.Combine(second, "node_modules", "@muqing-kg", "smart-search");
     Check(windowsTarget.Selected is { InWsl: true } && windowsTarget.InstallTargets.FirstOrDefault() is { Place: "Windows", Npm.Prefix: var windowsPrefix } windowsInstall &&
         windowsInstall.Id == windowsRoot && windowsPrefix == second, "Offer Windows when only WSL has a CLI");
     await windowsTarget.CheckVersionAsync();
@@ -316,8 +316,8 @@ try
 finally { Environment.SetEnvironmentVariable("SMART_SEARCH_WSL_FIXTURE", null); }
 Check(CLIInstallationManager.MiseOptions("version = \"1.2.3\"\npostinstall = \"custom\"", "1.2.3") is null, "Complex mise options are read-only");
 Check(CLIInstallationManager.MiseOptions("version = \"^1\"", "^1") is null, "Do not broaden mise constraints");
-Check(CLIInstallationManager.MiseToolDirectory(misePackage) == Path.Combine(root, "mise", "installs", "npm-konbakuyomu-smart-search"), "Recognize versioned mise tool directories");
-Check(CLIInstallationManager.MiseToolDirectory(@"C:\x\node_modules\@konbakuyomu\smart-search") is null, "Global npm prefixes are not mise tools");
+Check(CLIInstallationManager.MiseToolDirectory(misePackage) == Path.Combine(root, "mise", "installs", "npm-muqing-kg-smart-search"), "Recognize versioned mise tool directories");
+Check(CLIInstallationManager.MiseToolDirectory(@"C:\x\node_modules\@muqing-kg\smart-search") is null, "Global npm prefixes are not mise tools");
 Check(CLIInstallationManager.MiseToolDirectory(@"C:\x\smart-search.exe") is null, "Manual CLI paths are not mise tools");
 Console.WriteLine("PASS: npm/mise/WSL discovery and ownership, multiple installations, legacy isolation, explicit selection, startup/24h checks, failure backoff and persistence, launch from the last detection and background re-detection");
 static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

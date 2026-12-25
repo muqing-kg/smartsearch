@@ -47,7 +47,7 @@ smart-search deep "深度搜索一下最近的比特币行情" --format json | C
 The App is available for Windows and macOS only. Install and configure the CLI directly in WSL or Linux (glibc 2.35+ is required, for example Ubuntu 22.04 or later); the Windows App can also connect to a CLI inside WSL, and install or update it in a distribution that has Node.js, see [Windows and WSL](app.md#windows-and-wsl):
 
 ```bash
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search setup                                # or open the web config page with smart-search ui
 smart-search skills update --targets claude,codex
 ```
@@ -68,7 +68,7 @@ New-NetFirewallHyperVRule -Name SmartSearchUI -DisplayName "Smart Search UI" -Di
 
 ## The CLI package updated but its runtime is not ready
 
-The new npm CLI needs neither lifecycle scripts nor system Python. If its native package is missing, run `npm install -g @konbakuyomu/smart-search@latest --include=optional` with the same npm, then detect again; do not use `--omit=optional`. A manual npm path needs its matching Node.js and a writable global prefix. Published npm 0.1.24 requires updating after the new binary release is available.
+The new npm CLI needs neither lifecycle scripts nor system Python. If its native package is missing, run `npm install -g @muqing-kg/smart-search@latest --include=optional` with the same npm, then detect again; do not use `--omit=optional`. A manual npm path needs its matching Node.js and a writable global prefix. Published npm 0.1.24 requires updating after the new binary release is available.
 
 ## App update failed or is unavailable
 

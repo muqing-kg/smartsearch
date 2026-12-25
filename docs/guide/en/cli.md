@@ -34,7 +34,7 @@ Read `ok`, `partial_success`, status and evidence fields as well as the exit cod
 Stable channel:
 
 ```powershell
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search --version
 smart-search setup
 ```
@@ -42,7 +42,7 @@ smart-search setup
 Test channel:
 
 ```powershell
-npm install -g @konbakuyomu/smart-search@next
+npm install -g @muqing-kg/smart-search@next
 smart-search --version
 ```
 
@@ -50,7 +50,7 @@ The new npm package selects a self-contained CLI for your OS and CPU. Python and
 
 The npm package bundles its runtime and does not use local Python, virtual environments, or Conda. If you prefer uv, install from source:
 ```sh
-uv tool install git+https://github.com/konbakuyomu/smartsearch.git
+uv tool install git+https://github.com/muqing-kg/smartsearch.git
 ```
 To pin the Python version, append `--python 3.13` to the install command; uv downloads that version independently of your local embedded Python.
 Upgrade with `uv tool upgrade smart-search`. This installation bypasses npm and is not managed by the App's CLI update entry.

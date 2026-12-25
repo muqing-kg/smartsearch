@@ -12,7 +12,7 @@ class FakeTinyFishClient:
     post_response: httpx.Response | None = None
     exception: Exception | None = None
 
-    def __init__(self, timeout, follow_redirects=True):
+    def __init__(self, timeout, follow_redirects=True, **kwargs):
         self.timeout = timeout
         self.follow_redirects = follow_redirects
 

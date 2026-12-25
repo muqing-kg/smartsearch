@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/assets/branding/smart-search.png" alt="Smart Search" width="104">
+<img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/assets/branding/smart-search.png" alt="Smart Search" width="104">
 
 # Smart Search
 
@@ -10,25 +10,25 @@
 
 [简体中文](README.zh-CN.md) | English
 
-[![npm](https://img.shields.io/npm/v/@konbakuyomu/smart-search?style=flat-square&color=4A62C9&label=npm)](https://www.npmjs.com/package/@konbakuyomu/smart-search)
-[![CI](https://img.shields.io/github/actions/workflow/status/konbakuyomu/smartsearch/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/konbakuyomu/smartsearch/actions/workflows/ci.yml)
-[![App](https://img.shields.io/badge/App-Windows%20%7C%20macOS-728CE2?style=flat-square)](https://github.com/konbakuyomu/smartsearch/releases/latest)
+[![npm](https://img.shields.io/npm/v/@muqing-kg/smart-search?style=flat-square&color=4A62C9&label=npm)](https://www.npmjs.com/package/@muqing-kg/smart-search)
+[![CI](https://img.shields.io/github/actions/workflow/status/muqing-kg/smartsearch/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/muqing-kg/smartsearch/actions/workflows/ci.yml)
+[![App](https://img.shields.io/badge/App-Windows%20%7C%20macOS-728CE2?style=flat-square)](https://github.com/muqing-kg/smartsearch/releases/latest)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-3C873A?style=flat-square)](https://nodejs.org/)
 [![Skills](https://img.shields.io/badge/Skills-17%20Agents-D97757?style=flat-square)](#supported-ai-tools)
-[![License](https://img.shields.io/badge/license-MIT-2F9E4F?style=flat-square)](https://github.com/konbakuyomu/smartsearch/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-2F9E4F?style=flat-square)](https://github.com/muqing-kg/smartsearch/blob/main/LICENSE)
 
-[Download the App](https://github.com/konbakuyomu/smartsearch/releases/latest) · [User guide](https://github.com/konbakuyomu/smartsearch/tree/main/docs/guide) · [Jev routing](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md) · [Report a problem](https://github.com/konbakuyomu/smartsearch/issues)
+[Download the App](https://github.com/muqing-kg/smartsearch/releases/latest) · [User guide](https://github.com/muqing-kg/smartsearch/tree/main/docs/guide) · [Jev routing](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md) · [Report a problem](https://github.com/muqing-kg/smartsearch/issues)
 
 [See it](#see-it) · [Quick start](#quick-start) · [Everyday use](#everyday-use) · [How it works](#how-it-works) · [Providers](#capabilities-and-providers) · [Commands](#common-commands) · [FAQ](#faq)
 
-<code>npm install -g @konbakuyomu/smart-search@latest</code>
+<code>npm install -g @muqing-kg/smart-search@latest</code>
 
 </div>
 
 <br>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/jev-routing.gif" alt="The same question twice: the built-in search on the left is still spinning; on the right, Jev scores the candidate channels and Smart Search dispatches the best one and returns sources" width="100%">
+  <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/jev-routing.gif" alt="The same question twice: the built-in search on the left is still spinning; on the right, Jev scores the candidate channels and Smart Search dispatches the best one and returns sources" width="100%">
 </p>
 <p align="center"><sub>The same question, asked with the built-in search (left) and with Smart Search (right): Jev scores every configured channel and dispatches only the highest one above the threshold. The numbers shown are examples. Animations are in Chinese.</sub></p>
 
@@ -59,17 +59,17 @@ It helps when you are:
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/ask-ai.gif" alt="In an AI tool, ask it to use Smart Search; it searches, reads the original page, and answers with sources">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/ask-ai.gif" alt="In an AI tool, ask it to use Smart Search; it searches, reads the original page, and answers with sources">
       <p><b>Ask your AI</b><br><sub>Say three things: use Smart Search, read the relevant page, give the sources. The AI searches, reads the original page and cites it.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/app-setup.gif" alt="On the App's Providers page, paste an Exa API key, test it, then save">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/app-setup.gif" alt="On the App's Providers page, paste an Exa API key, test it, then save">
       <p><b>Configure a provider in the App</b><br><sub>Pick a provider, paste its key, test it (one real request), then save.</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/konbakuyomu/smartsearch/main/docs/media/app-search.gif" alt="On the App's Search & research page, run a search; the result and its source links appear together">
+      <img src="https://raw.githubusercontent.com/muqing-kg/smartsearch/main/docs/media/app-search.gif" alt="On the App's Search & research page, run a search; the result and its source links appear together">
       <p><b>Search in the App</b><br><sub>On Search &amp; research, pick a tool and enter a question; the result comes with its source links, ready to copy or export.</sub></p>
     </td>
     <td width="50%" valign="top">
@@ -101,22 +101,22 @@ https://github.com/user-attachments/assets/915cb409-e012-4aa4-8910-3d213f732386
 
 ### With the App (recommended)
 
-1. **Install the App and the CLI.** Download the package for your system from [Releases](https://github.com/konbakuyomu/smartsearch/releases/latest). Step 1 on **Overview** finds npm on your machine (or takes a manual path); **Install CLI** installs and connects the independent CLI. On Windows with a WSL distribution, each environment gets its own button: **Install in Windows** and **Install in WSL &lt;distribution&gt;** (WSL needs Node.js 18 or later).
+1. **Install the App and the CLI.** Download the package for your system from [Releases](https://github.com/muqing-kg/smartsearch/releases/latest). Step 1 on **Overview** finds npm on your machine (or takes a manual path); **Install CLI** installs and connects the independent CLI. On Windows with a WSL distribution, each environment gets its own button: **Install in Windows** and **Install in WSL &lt;distribution&gt;** (WSL needs Node.js 18 or later).
 2. **Configure providers.** On **Providers**, choose one provider each for main search, documentation search and page fetching, enter its API key, click **Test**, then **Save changes**. Each provider has a **Get API key** link. One working retrieval channel is enough to search; with all three, routing has more channels to choose from.
 3. **Turn on Jev routing (optional).** Under **Providers → Intent routing**, enter a TypeSafe API key. The router mode defaults to **JEV semantic routing**; without a key, channels are chosen by local rules.
 4. **Connect your AI tools.** On **Update Skills**, select your Agents (Codex, Claude Code and Cursor are selected by default) and click **Update selected Skills**. Files that differ are backed up first and extra files are kept. Reopen your Agent session and start asking.
 
-Page-by-page instructions: [Set up and use the App](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/app.md).
+Page-by-page instructions: [Set up and use the App](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/app.md).
 
 ### Terminal only
 
 ```sh
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search setup          # terminal wizard; smart-search ui opens a local configuration page instead
 smart-search doctor --format json
 ```
 
-The npm CLI needs only Node.js 18+. Its platform package includes the Python runtime and does not use a user-installed Python. For a uv source installation or a fixed Python version, see [CLI installation](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/cli.md#cli-installation).
+The npm CLI needs only Node.js 18+. Its platform package includes the Python runtime and does not use a user-installed Python. For a uv source installation or a fixed Python version, see [CLI installation](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/cli.md#cli-installation).
 
 ## Everyday use
 
@@ -160,7 +160,7 @@ flowchart LR
 - **It still works without Jev.** Without a TypeSafe key, or without a valid judgment, the default `--fallback auto` routes by local capability rules and marks the result as degraded; `--fallback off` fails instead. Explicit `local` mode never calls Jev.
 - **Budgets are bounded.** Live research at quick / standard / deep allows at most 2 / 3 / 10 rounds and 1 / 2 / 10 channels per round, further limited by your Jev settings (3 rounds and 3 channels by default), and stops early once the evidence is enough.
 
-The thresholds are a starting policy and do not guarantee a correct judgment. The full description, settings and output fields are in [Jev multi-channel routing](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md) (Chinese).
+The thresholds are a starting policy and do not guarantee a correct judgment. The full description, settings and output fields are in [Jev multi-channel routing](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md) (Chinese).
 
 ## Capabilities and providers
 
@@ -192,7 +192,7 @@ Skills can be installed for 17 targets: Codex, Claude Code, Cursor, OpenCode, Gi
 | `smart-search setup` / `smart-search ui` | Terminal wizard / temporary local configuration page |
 | `smart-search skills status` / `skills update` | Checks or syncs installed Skills |
 
-All commands: [Complete command reference](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/cli-reference.md).
+All commands: [Complete command reference](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/cli-reference.md).
 
 ## FAQ
 
@@ -241,7 +241,7 @@ Windows `-signed.exe` packages use a self-signed certificate and may still trigg
 <details>
 <summary><strong>How do the App and the CLI update?</strong></summary>
 
-Separately. The App checks at each launch and asks in a dialog when a new version is out; you can also check under **Settings & about → App Updates**. It downloads only after you confirm. Update the CLI from **Overview → 1. Prepare local environment**, or run `npm install -g @konbakuyomu/smart-search@latest`. After an upgrade the CLI maintains connected Skills and preserves personal edits.
+Separately. The App checks at each launch and asks in a dialog when a new version is out; you can also check under **Settings & about → App Updates**. It downloads only after you confirm. Update the CLI from **Overview → 1. Prepare local environment**, or run `npm install -g @muqing-kg/smart-search@latest`. After an upgrade the CLI maintains connected Skills and preserves personal edits.
 
 </details>
 
@@ -257,20 +257,20 @@ Separately. The App checks at each launch and asks in a dialog when a new versio
 
 | Topic | Link |
 | --- | --- |
-| Set up and use the App | [docs/guide/en/app.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/app.md) |
-| CLI guide | [docs/guide/en/cli.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/cli.md) |
-| Providers and configuration | [docs/guide/en/configuration.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/configuration.md) |
-| Search, research and evidence | [docs/guide/en/research.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/research.md) |
-| Jev multi-channel routing | [docs/jev-routing.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/jev-routing.md) |
-| Troubleshooting | [docs/guide/en/troubleshooting.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/troubleshooting.md) |
-| Development and releases | [docs/guide/en/development.md](https://github.com/konbakuyomu/smartsearch/blob/main/docs/guide/en/development.md) |
+| Set up and use the App | [docs/guide/en/app.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/app.md) |
+| CLI guide | [docs/guide/en/cli.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/cli.md) |
+| Providers and configuration | [docs/guide/en/configuration.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/configuration.md) |
+| Search, research and evidence | [docs/guide/en/research.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/research.md) |
+| Jev multi-channel routing | [docs/jev-routing.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/jev-routing.md) |
+| Troubleshooting | [docs/guide/en/troubleshooting.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/troubleshooting.md) |
+| Development and releases | [docs/guide/en/development.md](https://github.com/muqing-kg/smartsearch/blob/main/docs/guide/en/development.md) |
 
 ## Acknowledgements
 
 Thanks to the [LINUX DO](https://linux.do/) community for its feedback and discussion.
 
-[![Star History Chart](https://api.star-history.com/svg?repos=konbakuyomu/smartsearch&type=Date)](https://www.star-history.com/#konbakuyomu/smartsearch&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=muqing-kg/smartsearch&type=Date)](https://www.star-history.com/#muqing-kg/smartsearch&Date)
 
 ## License
 
-Licensed under [MIT](https://github.com/konbakuyomu/smartsearch/blob/main/LICENSE). Clawd in the animations is an unofficial fan depiction of Anthropic's mascot, not affiliated with or endorsed by Anthropic.
+Licensed under [MIT](https://github.com/muqing-kg/smartsearch/blob/main/LICENSE). Clawd in the animations is an unofficial fan depiction of Anthropic's mascot, not affiliated with or endorsed by Anthropic.

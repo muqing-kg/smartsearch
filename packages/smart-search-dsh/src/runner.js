@@ -34,6 +34,17 @@ function formatSearchTimeout(timeoutMs) {
   return String(budgetMs / 1_000)
 }
 
+function toolBudgetMs(extraArgs, config) {
+  const index = extraArgs.lastIndexOf('--timeout')
+  if (index >= 0) {
+    const seconds = Number(extraArgs[index + 1])
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(2_147_483_647, Math.ceil(seconds * 1000) + 1000)
+    }
+  }
+  return config.timeoutMs
+}
+
 function isRegularFile(candidate) {
   try {
     return fs.statSync(candidate).isFile()
@@ -211,7 +222,12 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
       'CMD/BAT launchers are disabled. Configure a trusted executable or PowerShell 7 shim instead.',
     )
   }
+  const budgetMs = toolBudgetMs(extraArgs, config)
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve(errorResult(command, 'SMART_SEARCH_CANCELLED', 'The Smart Search tool call was cancelled.'))
+      return
+    }
     let child
     try {
       child = spawn(request.file, request.args, {
@@ -249,8 +265,8 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
 
     const terminationResult = () => {
       if (termination === 'timeout') {
-        return errorResult(command, 'SMART_SEARCH_TIMEOUT', `Smart Search exceeded the ${config.timeoutMs} ms tool budget.`, {
-          timeoutMs: config.timeoutMs,
+        return errorResult(command, 'SMART_SEARCH_TIMEOUT', `Smart Search exceeded the ${budgetMs} ms tool budget.`, {
+          timeoutMs: budgetMs,
           stdoutBytes,
           stderrBytes,
         })
@@ -297,7 +313,7 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
 
     const timeout = setTimeout(() => {
       markTermination('timeout')
-    }, config.timeoutMs)
+    }, budgetMs)
 
     if (signal) {
       if (signal.aborted) {

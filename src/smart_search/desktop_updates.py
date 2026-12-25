@@ -15,10 +15,10 @@ import time
 
 import httpx
 
-REPOSITORY = "konbakuyomu/smartsearch"
+REPOSITORY = "muqing-kg/smartsearch"
 RELEASE_URL = f"https://github.com/{REPOSITORY}/releases"
-NPM_URL = "https://registry.npmjs.org/@konbakuyomu%2fsmart-search/latest"
-PACKAGE = "@konbakuyomu/smart-search"
+NPM_URL = "https://registry.npmjs.org/@muqing-kg%2fsmart-search/latest"
+PACKAGE = "@muqing-kg/smart-search"
 
 
 def stable_version(value):

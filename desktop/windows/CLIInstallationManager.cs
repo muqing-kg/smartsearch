@@ -26,7 +26,7 @@ internal sealed record CLIInstallTarget(string Id, string Place, NpmEnvironment?
 
 internal sealed class CLIInstallationManager
 {
-    private const string Package = "@konbakuyomu/smart-search";
+    private const string Package = "@muqing-kg/smart-search";
     internal const string WslIdPrefix = "wsl://";
     private const string WslPackageSuffix = "/lib/node_modules/" + Package;
     private const string WslWrapperSuffix = "/npm/bin/smart-search.js";
@@ -61,7 +61,7 @@ internal sealed class CLIInstallationManager
           if [ -e "$d" ]; then [ -w "$d" ] || w=0; elif ! [ -w "$P" ]; then w=0; fi
         done
         echo "smart-search-npm=$c"; echo "smart-search-prefix=$P"; echo "smart-search-writable=$w"
-        [ -f "$P/lib/node_modules/@konbakuyomu/smart-search/package.json" ] && echo "smart-search-package=1"
+        [ -f "$P/lib/node_modules/@muqing-kg/smart-search/package.json" ] && echo "smart-search-package=1"
         echo "smart-search-npm-version=$(sed -n 's/^ *"version": *"\([0-9.]*\)".*/\1/p' "${c%/bin/npm-cli.js}/package.json" | head -n 1)"
         """.ReplaceLineEndings("\n");
     // Runs Node.js + npm-cli.js as argv in the shell that found them, so profile settings such as
@@ -252,7 +252,7 @@ internal sealed class CLIInstallationManager
         // WSL entries come after Windows ones, so a first run keeps the local CLI.
         if (ManualNpmPath.Length == 0 && ManualCliPath.Length == 0) await DiscoverWslAsync(scan, includeStoppedWsl, wslDistribution);
         if (ManualCliPath.Length == 0 && npmEnvironments.FirstOrDefault() is { } local && scan.Installations.All(item => item.InWsl))
-            scan.InstallTargets.Insert(0, new(Path.Combine(local.Modules, "@konbakuyomu", "smart-search"), "Windows", local));
+            scan.InstallTargets.Insert(0, new(Path.Combine(local.Modules, "@muqing-kg", "smart-search"), "Windows", local));
         // mise installs each version separately; follow the same tool after upgrades outside the App.
         var selectedId = _update.SelectedId;
         if (selectedId.Length > 0 && Find(scan, selectedId) is null && ManualCliPath.Length == 0 &&
@@ -367,7 +367,7 @@ internal sealed class CLIInstallationManager
     private async Task AddInstallationAsync(Detection scan, NpmEnvironment npm, string? packageRoot = null, string source = "npm",
         string[]? manager = null, string note = "", string[]? options = null)
     {
-        var root = packageRoot ?? Path.Combine(npm.Modules, "@konbakuyomu", "smart-search");
+        var root = packageRoot ?? Path.Combine(npm.Modules, "@muqing-kg", "smart-search");
         var manifest = Path.Combine(root, "package.json");
         if (!File.Exists(manifest)) return;
         try
@@ -434,7 +434,7 @@ internal sealed class CLIInstallationManager
                 var options = owned ? MiseOptions((await CommandAsync([mise, "config", "get", "--global", "tools." + tool], env)).Trim(), String(row, "requested_version")) : null;
                 var modules = Path.Combine(install, "node_modules");
                 var context = new NpmEnvironment("", node, "", install, modules, [], env);
-                await AddInstallationAsync(scan, context, Path.Combine(modules, "@konbakuyomu", "smart-search"), "mise", options is null ? [] : [mise],
+                await AddInstallationAsync(scan, context, Path.Combine(modules, "@muqing-kg", "smart-search"), "mise", options is null ? [] : [mise],
                     options is null ? L("此 mise 安装有环境覆盖或复杂版本约束，请在原终端更新。") : "", options);
                 // Prefer the active global mise tool over unrelated Node npm prefixes on first discovery.
                 var match = scan.Installations.FindIndex(item => item.Source == "mise");
@@ -541,8 +541,8 @@ internal sealed class CLIInstallationManager
             var note = Sentences(compatible ? L("位于 WSL {0}，使用该发行版中的配置和 Skills。", distribution) : L("WSL {0} 中的 CLI 版本过旧，App 无法连接。", distribution),
                 npm is not null ? "" : problem switch
                 {
-                    "mise" => L("此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@konbakuyomu/smart-search@latest"),
-                    "permission" => L("npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @konbakuyomu/smart-search@latest"),
+                    "mise" => L("此 CLI 由 mise 管理，请在 WSL 终端更新：mise use -g npm:@muqing-kg/smart-search@latest"),
+                    "permission" => L("npm 全局目录需要管理员权限，请在 WSL 终端更新：sudo npm install -g @muqing-kg/smart-search@latest"),
                     _ => L("App 无法确定它的安装方式，请在 WSL 终端用原安装方式更新。")
                 });
             var version = String(info, "version");
@@ -554,7 +554,7 @@ internal sealed class CLIInstallationManager
         var (target, reason, _) = shell is { } found ? await WslNpmAsync(distribution, found.Mode, found.Node, null) : (null, "node", false);
         scan.InstallTargets.Add(new(id, "WSL " + distribution, target, target is not null ? "" : reason switch
         {
-            "permission" => L("WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @konbakuyomu/smart-search@latest", distribution),
+            "permission" => L("WSL {0} 的 npm 全局目录需要管理员权限，App 不使用 sudo。请在 WSL 终端运行：sudo npm install -g @muqing-kg/smart-search@latest", distribution),
             "npm" => L("WSL {0} 中的 Node.js 没有配套的 npm。请重新安装 Node.js，再点击“检测 WSL”。", distribution),
             _ => L("WSL {0} 中没有找到 Node.js 18 或更新版本。请先在 WSL 中安装 Node.js，再点击“检测 WSL”。", distribution)
         }));
@@ -587,9 +587,9 @@ internal sealed class CLIInstallationManager
         var modules = scope?.Parent;
         var tool = modules?.Parent?.Parent;
         return package.Name.Equals("smart-search", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(scope?.Name, "@konbakuyomu", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(scope?.Name, "@muqing-kg", StringComparison.OrdinalIgnoreCase)
             && string.Equals(modules?.Name, "node_modules", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(tool?.Name, "npm-konbakuyomu-smart-search", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(tool?.Name, "npm-muqing-kg-smart-search", StringComparison.OrdinalIgnoreCase)
             ? tool?.FullName : null;
     }
 

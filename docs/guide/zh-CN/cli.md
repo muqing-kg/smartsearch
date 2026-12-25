@@ -34,7 +34,7 @@ smart-search config set SMART_SEARCH_LANGUAGE auto
 稳定版：
 
 ```powershell
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search --version
 smart-search setup
 ```
@@ -42,7 +42,7 @@ smart-search setup
 测试版：
 
 ```powershell
-npm install -g @konbakuyomu/smart-search@next
+npm install -g @muqing-kg/smart-search@next
 smart-search --version
 ```
 
@@ -50,7 +50,7 @@ smart-search --version
 
 npm 包自带运行环境，不使用本机 Python、虚拟环境或 Conda。偏好 uv 的用户可从源码安装：
 ```sh
-uv tool install git+https://github.com/konbakuyomu/smartsearch.git
+uv tool install git+https://github.com/muqing-kg/smartsearch.git
 ```
 需要固定 Python 版本时，在安装命令后加 `--python 3.13`；uv 会自行下载该版本，与本机嵌入式 Python 无关。
 升级使用 `uv tool upgrade smart-search`。这种方式不经过 npm，App 的 CLI 更新入口不会管理它。

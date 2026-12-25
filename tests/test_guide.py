@@ -26,7 +26,7 @@ def test_bilingual_guide_links_resolve_in_the_distribution_source():
         for target in re.findall(r"\]\(([^\s)]+)\)", page.read_text(encoding="utf-8")):
             url = urlsplit(target)
             if url.scheme:
-                prefixes = ("/konbakuyomu/smartsearch/blob/main/", "/konbakuyomu/smartsearch/tree/main/")
+                prefixes = ("/muqing-kg/smartsearch/blob/main/", "/muqing-kg/smartsearch/tree/main/")
                 prefix = next((p for p in prefixes if url.path.startswith(p)), None)
                 if url.netloc != "github.com" or prefix is None:
                     continue

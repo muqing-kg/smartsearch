@@ -88,7 +88,7 @@ private struct Fixture {
     func makeCLI(version: String) throws -> String {
         let root = directory.appendingPathComponent("cli")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("_internal"), withIntermediateDirectories: true)
-        try #"{"name":"@konbakuyomu/smart-search","version":"\#(version)"}"#
+        try #"{"name":"@muqing-kg/smart-search","version":"\#(version)"}"#
             .write(to: root.appendingPathComponent("package.json"), atomically: true, encoding: .utf8)
         try #"{"product":"smart-search","version":"\#(version)","desktop_protocol_version":1}"#
             .write(to: root.appendingPathComponent("capabilities.json"), atomically: true, encoding: .utf8)

@@ -1,6 +1,6 @@
 # 社区贡献、JEV 和桌面更新集成验证
 
-2026-09-20。集成候选为 `codex/desktop-ui-refinement`，PR [#47](https://github.com/konbakuyomu/smartsearch/pull/47)。本报告区分源码/模拟检查、真实服务样本、原生交互和发布结果；最终合并状态以报告末尾及 GitHub 读回为准。
+2026-09-20。集成候选为 `codex/desktop-ui-refinement`，PR [#47](https://github.com/muqing-kg/smartsearch/pull/47)。本报告区分源码/模拟检查、真实服务样本、原生交互和发布结果；最终合并状态以报告末尾及 GitHub 读回为准。
 
 ## 贡献和集成
 
@@ -23,7 +23,7 @@
 | mise 隔离 Python 3.13.14 | install、python/CLI help 参数转发、check、parity、test 均执行；834 passed，1 skip | `.desktop-artifacts/mise-interpreter.log`、`mise-*-help.log`、`mise-check.log`、`mise-parity.log`、`mise-test.log` |
 | 后续定向回归 | JEV、更新管理器、包下载和 Tinyfish：116 passed | `.desktop-artifacts/final-focused-tests.log` |
 | Windows x64 本机构建 | 原生编译 0 warnings / 0 errors，隔离预览 publish 成功 | `.desktop-artifacts/windows-updates-preview-build.log` |
-| 桌面 CI 首轮 | Windows x64/ARM64、macOS Intel/ARM64 的构建/打包通过，macOS 模型测试通过；发行上传 job 按 PR 模式跳过 | [run 35494792485](https://github.com/konbakuyomu/smartsearch/actions/runs/35494792485) |
+| 桌面 CI 首轮 | Windows x64/ARM64、macOS Intel/ARM64 的构建/打包通过，macOS 模型测试通过；发行上传 job 按 PR 模式跳过 | [run 35494792485](https://github.com/muqing-kg/smartsearch/actions/runs/35494792485) |
 
 首次 mise 安装失败是 cmd 解析未加引号的 `.venv/Scripts/python.exe`；修复引号后成功。第一次 3.13 全量因验证副本漏复制品牌资源和 `.github` 文件产生 5 个缺文件失败，补全测试输入后全部通过。首次 PR CI 发现 Tinyfish 测试文件末尾多余空行，已修复；不是忽略检查或把失败计为通过。
 

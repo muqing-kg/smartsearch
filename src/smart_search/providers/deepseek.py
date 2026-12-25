@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from ..config import config
 from ..provider_errors import ProviderCallError, provider_call_error
 
 
@@ -71,7 +72,7 @@ class DeepSeekToolsProvider:
             "Accept": "application/json",
         }
         timeout = httpx.Timeout(connect=6.0, read=self.timeout, write=10.0, pool=None)
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
             return await client.post(tools_endpoint(self.api_url, tool), headers=headers, json=body)
 
     async def search(self, query: str, max_results: int = 5) -> list[dict[str, Any]]:

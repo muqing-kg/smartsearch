@@ -51,7 +51,7 @@ struct CLIManagementView: View {
             Text(model.environmentExplanation).font(.callout).foregroundStyle(.secondary)
             if detected && manager.selected?.compatible != true {
                 HStack {
-                    Link(L("手动下载 CLI"), destination: URL(string: "https://github.com/konbakuyomu/smartsearch/releases/latest")!)
+                    Link(L("手动下载 CLI"), destination: URL(string: "https://github.com/muqing-kg/smartsearch/releases/latest")!)
                     Button(L("选择已有 CLI…")) { chooseCLI() }.disabled(blocked)
                 }
             }
@@ -77,7 +77,7 @@ struct CLIManagementView: View {
                 }
                 HStack {
                     Button(L("选择已有 CLI…")) { deferAction(.chooseCLI) }.disabled(blocked)
-                    Link(L("手动下载 CLI"), destination: URL(string: "https://github.com/konbakuyomu/smartsearch/releases/latest")!)
+                    Link(L("手动下载 CLI"), destination: URL(string: "https://github.com/muqing-kg/smartsearch/releases/latest")!)
                 }
                 Text(L("独立下载包解压后选择 smart-search 可执行文件，并保留同目录的运行文件。手动安装由你自行更新。"))
                     .font(.callout).foregroundStyle(.secondary)

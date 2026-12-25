@@ -59,7 +59,7 @@
 1. 0–3s　终端里逐字打出提问；Clawd 从窗口顶边探头，眼睛跟着光标走。
 2. 3–8s　【卡壳】画面掉到 8 帧、发灰。Web Search 一直转圈，Clawd 原地蹦，头顶冒问号。
 3. 8–12s　Fetch 带回一张「只拿到摘要」的模糊卡片；Clawd 用裂了的旧放大镜凑近看，还是糊的；`▶▶ 4×` 快进标签表示干等。
-4. 12–15s　【转折】终端敲 `npm install -g @konbakuyomu/smart-search`，Skill 装进 Claude Code；Clawd 脚下扩散一圈蓝色波纹，颜色回来，右上角 8 FPS 跳成 60 FPS。
+4. 12–15s　【转折】终端敲 `npm install -g @muqing-kg/smart-search`，Skill 装进 Claude Code；Clawd 脚下扩散一圈蓝色波纹，颜色回来，右上角 8 FPS 跳成 60 FPS。
 5. 15–20s　同一个问题重来：`smart-search search` 的结果卡片瀑布式弹出；Clawd 跳上第一张卡，掏出新放大镜，镜头推近。
 6. 20–26s　读原文：卡片展开成整页文档，Clawd 沿着文字行走，荧光笔扫出原话 "After every commit…"，旁边小字点出"记忆里是 re-render，现在写的是 commit"。
 7. 26–31s　对照 + 回答：第二个来源飞来并排打勾；终端里回答逐字出现，句尾带 [1][2]，下面列出来源链接。（高潮）

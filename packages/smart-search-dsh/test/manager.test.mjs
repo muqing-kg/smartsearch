@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { BUNDLED_EXECUTABLE } from '../src/config.js'
-import { DesktopManager, sanitizeApplyResult, sanitizeState } from '../src/manager.js'
+import { DesktopManager, sanitizeApplyResult, sanitizeState, scrubPrivate } from '../src/manager.js'
 import { createManagerHandler } from '../src/web.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -41,6 +41,18 @@ test('sanitizes state to management fields without leaking the engine shell inve
     version: '0.1.34',
     revision: 'r1',
     values: { TEXT: 'ok' },
+  })
+})
+
+test('scrubs runtime paths from activity entries and error details', () => {
+  const cleaned = scrubPrivate({
+    runs: [{ run_id: 'run-1', status: 'completed', config_dir: 'C:/private/profile' }],
+    errors: [{ config_dir: 'C:/private/other', error: 'unreadable' }],
+  })
+
+  assert.deepEqual(cleaned, {
+    runs: [{ run_id: 'run-1', status: 'completed' }],
+    errors: [{ error: 'unreadable' }],
   })
 })
 

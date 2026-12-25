@@ -1,4 +1,4 @@
-import { DesktopManager, sanitizeApplyResult, sanitizeState } from './manager.js'
+import { DesktopManager, sanitizeApplyResult, sanitizeState, scrubPrivate } from './manager.js'
 
 export const MANAGER_PREFIX = '/api/smart-search'
 const MAX_BODY_BYTES = 256 * 1024
@@ -93,7 +93,7 @@ export function createManagerHandler(manager) {
         if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
           throw Object.assign(new Error('limit 必须是 1 到 100 的整数。'), { status: 400 })
         }
-        return sendJson(res, 200, await manager.request('activity.list', { limit }))
+        return sendJson(res, 200, scrubPrivate(await manager.request('activity.list', { limit })))
       }
       if (method !== 'POST') return sendJson(res, 405, { ok: false, error: '请求方法不被支持。' })
       const body = await readJson(req)

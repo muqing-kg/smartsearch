@@ -63,7 +63,7 @@ assert.ok(fs.existsSync(tarballPath), `npm pack did not create ${tarballPath}`);
 runNpm(["install", "--offline", "--ignore-scripts", "--global", "--no-audit", "--no-fund", "--prefix", installPrefix,
   tarballPath, path.join(tarballDir, nativePacked.filename)]);
 
-const installedRoot = path.join(installPrefix, process.platform === "win32" ? "" : "lib", "node_modules", "@konbakuyomu", "smart-search");
+const installedRoot = path.join(installPrefix, process.platform === "win32" ? "" : "lib", "node_modules", "@muqing-kg", "smart-search");
 const wrapperPath = path.join(installedRoot, "npm", "bin", "smart-search.js");
 assert.ok(fs.existsSync(wrapperPath), "packed install is missing the smart-search wrapper");
 

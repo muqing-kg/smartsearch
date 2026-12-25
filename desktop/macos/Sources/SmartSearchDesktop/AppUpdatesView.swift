@@ -63,7 +63,7 @@ struct AppUpdatesView: View {
 
             HStack(spacing: 10) {
                 if !updater.started && model.backendPathOverride.isEmpty {
-                    Link(L("下载正式版"), destination: URL(string: "https://github.com/konbakuyomu/smartsearch/releases/latest")!)
+                    Link(L("下载正式版"), destination: URL(string: "https://github.com/muqing-kg/smartsearch/releases/latest")!)
                         .buttonStyle(.borderedProminent)
                 } else {
                     Button {

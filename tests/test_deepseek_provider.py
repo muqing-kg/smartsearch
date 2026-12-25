@@ -12,7 +12,7 @@ class FakeDeepSeekClient:
     calls = []
     responses: dict[str, httpx.Response] = {}
 
-    def __init__(self, timeout, follow_redirects=True):
+    def __init__(self, timeout, follow_redirects=True, **kwargs):
         self.timeout = timeout
 
     async def __aenter__(self):

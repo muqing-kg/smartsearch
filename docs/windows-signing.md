@@ -4,7 +4,7 @@
 
 Windows 正式发布的安装器使用 Smart Search 的**自签名代码签名证书**。新构建命名为 `SmartSearch-vX.Y.Z-windows-Setup-{x86_64,arm64}.exe`，签名状态不再放进文件名；正式发布仍要求签名和验签成功，候选的状态查看构建 `result.json`。旧 `-signed.exe` 包使用同一自签名身份，旧 `-unsigned-test.exe` 包仍未签名，请以对应版本的验签结果为准。macOS 的维护者固定证书配置见 [macOS 签名](macos-signing.md)，仍不具备 Apple Developer ID 或公证；Sparkle EdDSA 只验证更新包。
 
-Windows 默认不信任自签名证书。请从[官方 GitHub Releases](https://github.com/konbakuyomu/smartsearch/releases)下载并核对来源。如果 SmartScreen 显示提示，且系统策略提供“更多信息 → 仍要运行”，可以在确认来源后自行选择；这只是运行选择，不是永久信任证书。不保证只提示一次，受管理设备也可能禁止继续。无需关闭 SmartScreen，也不要为使用 App 自动导入根证书。
+Windows 默认不信任自签名证书。请从[官方 GitHub Releases](https://github.com/muqing-kg/smartsearch/releases)下载并核对来源。如果 SmartScreen 显示提示，且系统策略提供“更多信息 → 仍要运行”，可以在确认来源后自行选择；这只是运行选择，不是永久信任证书。不保证只提示一次，受管理设备也可能禁止继续。无需关闭 SmartScreen，也不要为使用 App 自动导入根证书。
 
 Published Windows installers use Smart Search's **self-signed code-signing certificate**. New builds are named `SmartSearch-vX.Y.Z-windows-Setup-{x86_64,arm64}.exe`; signing status is recorded in the build `result.json` and release notes, rather than the filename. Publication still requires successful signing and verification. Older `-signed.exe` files use the same identity; older `-unsigned-test.exe` files remain unsigned. See [macOS signing](macos-signing.md) for its maintainer-owned fixed certificate, without Developer ID or notarization. Sparkle EdDSA verifies update packages separately.
 

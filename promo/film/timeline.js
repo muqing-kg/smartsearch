@@ -29,7 +29,7 @@ export const T = {
 };
 
 export const PROMPT = '查 React 当前文档里 useEffect 的清理规则，读相关页面，并给出来源。';
-export const INSTALL = 'npm install -g @konbakuyomu/smart-search';
+export const INSTALL = 'npm install -g @muqing-kg/smart-search';
 export const SETUP = 'smart-search setup --non-interactive --install-skills claude';
 export const QUESTION = 'useEffect 的清理函数什么时候执行？';
 export const ANSWER_R = '依赖变化后的每次 commit，React 先用旧值运行清理函数，再用新值运行 setup；组件从 DOM 移除时也会运行一次清理。[1][2]';

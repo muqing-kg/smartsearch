@@ -963,7 +963,7 @@ class OpenAICompatibleSearchProvider(BaseSearchProvider):
                     raise terminal_error
                 self._check_web_search(self._terminal_web_search_calls(data.get("output")), require_web_search)
                 content, sources = self._extract_responses_content(data)
-            elif body_text.strip() and not body_text.lstrip().startswith("data:"):
+            elif body_text.strip() and not is_sse_text:
                 raise ProviderCallError(
                     "parse_error",
                     source_message('Responses response was not a JSON object'),

@@ -38,7 +38,7 @@ smart-search deep "深度搜索一下最近的比特币行情" --format json | C
 App 只有 Windows 和 macOS 版。在 WSL 或 Linux 中直接安装和配置 CLI（需要 glibc 2.35+，例如 Ubuntu 22.04 及以上）；Windows 版 App 也可以连接 WSL 里的 CLI，并在装有 Node.js 的发行版中安装或更新它，见 [Windows 本机和 WSL](app.md#windows-本机和-wsl)：
 
 ```bash
-npm install -g @konbakuyomu/smart-search@latest
+npm install -g @muqing-kg/smart-search@latest
 smart-search setup                                # 或用 smart-search ui 打开网页配置页
 smart-search skills update --targets claude,codex
 ```
@@ -59,7 +59,7 @@ New-NetFirewallHyperVRule -Name SmartSearchUI -DisplayName "Smart Search UI" -Di
 
 ## CLI 包已升级，但提示运行环境未就绪
 
-新版 npm CLI 不依赖安装脚本或系统 Python。缺少平台运行包时，使用同一 npm 执行 `npm install -g @konbakuyomu/smart-search@latest --include=optional`，再重新检测；不要使用 `--omit=optional`。手动指定 npm 时，确认同目录有配套 Node.js，且全局 prefix 可写。旧版 npm 0.1.24 需要等待新的二进制版本发布后更新。
+新版 npm CLI 不依赖安装脚本或系统 Python。缺少平台运行包时，使用同一 npm 执行 `npm install -g @muqing-kg/smart-search@latest --include=optional`，再重新检测；不要使用 `--omit=optional`。手动指定 npm 时，确认同目录有配套 Node.js，且全局 prefix 可写。旧版 npm 0.1.24 需要等待新的二进制版本发布后更新。
 
 ## App 更新失败或不可用
 
