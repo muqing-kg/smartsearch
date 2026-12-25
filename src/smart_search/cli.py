@@ -1459,18 +1459,6 @@ def _add_format_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--output", default="", help="Write rendered output to a file.")
 
 
-def _parse_json_object_arg(value: str, option_name: str) -> dict[str, Any] | None:
-    if not value:
-        return None
-    try:
-        data = json.loads(value)
-    except json.JSONDecodeError as exc:
-        raise ValueError(tr('{0} must be a JSON object: {1}', option_name, exc.msg)) from exc
-    if not isinstance(data, dict):
-        raise ValueError(tr('{0} must be a JSON object', option_name))
-    return data
-
-
 def _parse_json_array_arg(value: str, option_name: str) -> list[Any] | None:
     if not value:
         return None
@@ -1813,20 +1801,6 @@ def _prompt_skill_targets(lang: str) -> list[str]:
     except SkillInstallError as e:
         _write_stderr(f"{e}\n")
         return list(DEFAULT_SKILL_TARGET_IDS)
-
-
-def _setup_choice(prompt: str, choices: set[str], default: str) -> str:
-    value = _prompt_choice(prompt, default).strip().lower()
-    aliases = {
-        "保持": "keep",
-        "跳过": "skip",
-        "都配": "both",
-        "两个": "both",
-        "是": "yes",
-        "否": "no",
-    }
-    value = aliases.get(value, value)
-    return value if value in choices else default
 
 
 def _prompt_main_search(values: dict[str, str], current: dict[str, str], lang: str) -> None:

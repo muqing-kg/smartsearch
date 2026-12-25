@@ -12,7 +12,6 @@ from smart_search import service, jev_search
 def _reset_config(monkeypatch, tmp_path):
     fake_config_file = tmp_path / "config.json"
     monkeypatch.setattr(service.config, "_config_file", fake_config_file)
-    monkeypatch.setattr(service.config, "_cached_model", None)
     for key in [
         "OPENAI_COMPATIBLE_API_URL",
         "OPENAI_COMPATIBLE_API_KEY",
@@ -1386,15 +1385,6 @@ def test_openai_model_breakers_are_isolated_by_api_mode():
 
     assert service._openai_model_breaker_state(api_url, model, "chat-completions")["state"] == "open"
     assert service._openai_model_breaker_state(api_url, model, "responses")["state"] == "closed"
-
-
-def test_attempt_timeout_uses_remaining_budget_even_with_multiple_candidates():
-    start = time.monotonic()
-
-    timeout = service._attempt_timeout_seconds(start, 90.0, remaining_candidates=2)
-
-    assert timeout is not None
-    assert 89.0 <= timeout <= 90.0
 
 
 def test_openai_fallback_model_inventory_warns_for_unknown_models():

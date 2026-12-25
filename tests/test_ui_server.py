@@ -13,7 +13,6 @@ from smart_search.ui_server import UIServerConfig
 @pytest.fixture
 def running(tmp_path, monkeypatch):
     monkeypatch.setattr(service.config, "_config_file", tmp_path / "config.json")
-    monkeypatch.setattr(service.config, "_cached_model", None)
     httpd, runtime = ui_server.build_server(UIServerConfig(port=0, idle_timeout=0, open_browser=False))
     thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()

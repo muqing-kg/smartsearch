@@ -1486,6 +1486,52 @@ async def test_remote_route_uses_local_capabilities_when_jev_is_not_confident(mo
 
 
 @pytest.mark.asyncio
+async def test_remote_route_local_fallback_honors_preference_order_for_docs(monkeypatch, configured):
+    from smart_search import jev_search
+
+    monkeypatch.setenv("CONTEXT7_API_KEY", "fixture-context7")
+    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "exa,context7")
+
+    async def uncertain(*args, **kwargs):
+        return [], {"context7:search": 0.28, "exa:search": 0.12}
+
+    monkeypatch.setattr(jev_search, "select_channels", uncertain)
+    result = await service.route(
+        "React API docs https://react.dev/reference/react", mode="jev", allow_remote=True,
+    )
+
+    assert result["ok"]
+    assert result["provider_selection"] == "local_fallback"
+    assert result["selected_channels"][0]["provider"] == "exa"
+    assert result["selected_channels"][0]["operation"] == "search"
+    assert result["selected_channels"][0]["preference_rank"] == 0
+    assert result["required_capabilities"] == ["docs_search"]
+
+
+@pytest.mark.asyncio
+async def test_remote_route_local_fallback_reads_a_named_url_when_a_reader_is_configured(monkeypatch, configured):
+    from smart_search import jev_search
+
+    monkeypatch.setenv("CONTEXT7_API_KEY", "fixture-context7")
+    monkeypatch.setenv("TAVILY_API_KEY", "fixture-tavily")
+    monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "context7,exa")
+
+    async def uncertain(*args, **kwargs):
+        return [], {"context7:search": 0.28, "tavily:search": 0.16}
+
+    monkeypatch.setattr(jev_search, "select_channels", uncertain)
+    result = await service.route(
+        "React API docs https://react.dev/reference/react", mode="jev", allow_remote=True,
+    )
+
+    assert result["ok"]
+    assert result["provider_selection"] == "local_fallback"
+    assert result["selected_channels"][0]["provider"] == "tavily"
+    assert result["selected_channels"][0]["operation"] == "fetch"
+    assert result["selected_channels"][0]["url"] == "https://react.dev/reference/react"
+
+
+@pytest.mark.asyncio
 async def test_preferred_provider_is_visible_and_breaks_equal_suitability_ties(monkeypatch, configured):
     monkeypatch.setenv("CONTEXT7_API_KEY", "fixture-context7")
     monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "context7,exa")

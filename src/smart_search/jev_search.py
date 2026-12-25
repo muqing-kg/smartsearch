@@ -533,10 +533,7 @@ async def plan(query: str, validation: str, *, allow_remote: bool = False, mode:
         client = JevClient(settings, time.monotonic() + settings.timeout, verify=svc.config.ssl_verify_enabled)
         selected, scores = await select_channels(client, query, candidates, evidence=[], history=[], validation=validation)
         if not selected and rules.required_capabilities:
-            selected = [
-                item for item in candidates
-                if item.get("capability") in rules.required_capabilities
-            ][:settings.max_channels]
+            selected = fallback_channels(svc, query, candidates, settings.max_channels)
             if selected:
                 return {
                     **base, "ok": True, "error_type": "", "error": "",

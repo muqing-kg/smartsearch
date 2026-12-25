@@ -123,8 +123,62 @@ jobs:
       ref: ${{ needs.prepare.outputs.ref }}
       version: ${{ needs.prepare.outputs.version }}
 
+  dsh-bundle:
+    name: Build Windows DSH bundle
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Check out immutable source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.3"
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Python build environment
+        uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --extra dev --extra build
+
+      - name: Build the bundled runtime
+        run: npm --prefix packages/smart-search-dsh run build:runtime
+
+      - name: Test the plugin and real tool schema contract
+        env:
+          SMART_SEARCH_TEST_PYTHON: .venv/Scripts/python.exe
+        run: npm --prefix packages/smart-search-dsh test
+
+      - name: Verify the bundled runtime
+        run: npm --prefix packages/smart-search-dsh run verify:runtime
+
+      - name: Check the publishable package contents
+        run: npm --prefix packages/smart-search-dsh run check:package
+
+      - name: Pack the DSH bundle and checksum
+        shell: bash
+        run: |
+          output=".desktop-artifacts/dsh-release"
+          mkdir -p "$output"
+          npm pack ./packages/smart-search-dsh --pack-destination "$output"
+          (cd "$output" && sha256sum muqing-kg-smart-search-dsh-*.tgz > SHA256SUMS.txt)
+
+      - name: Upload the release artifact
+        uses: actions/upload-artifact@v8
+        with:
+          name: dsh-release
+          path: .desktop-artifacts/dsh-release
+          if-no-files-found: error
+
   publish:
-    needs: [prepare, binaries]
+    needs: [prepare, binaries, dsh-bundle]
     runs-on: ubuntu-latest
     env:
       MISE_DISABLE_TOOLS: dotnet,swift,pipx:dmgbuild,uv,shellcheck,actionlint
@@ -139,6 +193,10 @@ jobs:
           pattern: npm-cli-*
           path: .desktop-artifacts/publish-npm
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: dsh-release
+          path: .desktop-artifacts/dsh-release
       - name: Publish platform packages before the CLI entry package
         env:
           CLI_VERSION: ${{ needs.prepare.outputs.version }}
@@ -161,8 +219,10 @@ jobs:
           npm_tag="${{ needs.prepare.outputs.tag }}"
           tag_name="v${version}"
           target="$(git rev-parse HEAD)"
+          dsh_version="$(node -p "require('./packages/smart-search-dsh/package.json').version")"
+          dsh_asset="muqing-kg-smart-search-dsh-${dsh_version}.tgz"
           # shellcheck disable=SC2016
-          notes_footer="$(printf '\n\n---\n\nnpm package: `%s@%s`\nnpm dist-tag: `%s`\nworkflow run: %s/%s/actions/runs/%s\n' '@muqing-kg/smart-search' "$version" "$npm_tag" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          notes_footer="$(printf '\n\n---\n\nnpm package: `%s@%s`\nnpm dist-tag: `%s`\nDSH bundle asset: `%s` for `@muqing-kg/smart-search-dsh@%s` (Windows x64)\nworkflow run: %s/%s/actions/runs/%s\n' '@muqing-kg/smart-search' "$version" "$npm_tag" "$dsh_asset" "$dsh_version" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           notes_file=".github/releases/v${version}.md"
           if [[ -f "$notes_file" ]]; then
             notes="$(cat "$notes_file")${notes_footer}"
@@ -181,3 +241,8 @@ jobs:
           else
             gh release create "$tag_name" --target "$target" --title "$tag_name" --notes "$notes" "${create_release_args[@]}"
           fi
+          test -f ".desktop-artifacts/dsh-release/$dsh_asset"
+          gh release upload "$tag_name" \
+            ".desktop-artifacts/dsh-release/$dsh_asset" \
+            ".desktop-artifacts/dsh-release/SHA256SUMS.txt" \
+            --clobber

@@ -18,10 +18,9 @@ so installing this bundle does not add a second DSH runtime to a profile.
 
 ## Install
 
-After `@muqing-kg/smart-search-dsh` has been published to npm, DSH owns
+The Windows x64 bundle is published as a GitHub Release asset. DSH owns
 profile creation, the profile `package.json`, bundle order,
-`pnpm-workspace.yaml`, and credentials. Until then, use the packed-tarball
-command below for local verification.
+`pnpm-workspace.yaml`, and credentials.
 
 `dsh plugin` delegates package operations to `pnpm`; make `pnpm >=10`
 available before using add, update, or remove. This bundle's
@@ -31,15 +30,17 @@ archive declares no install lifecycle script, so it does not add an
 Use DSH's public plugin command instead of editing those files yourself:
 
 ```sh
-dsh plugin --profile desktop add @muqing-kg/smart-search-dsh@0.5.3
+dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.36/muqing-kg-smart-search-dsh-0.5.5.tgz
 dsh --profile desktop --dump-config
 ```
 
-For a locally packed release candidate, replace the registry spec with the
-explicit tarball path:
+The core CLI version and the DSH bundle version are independent. The `v0.1.36`
+release carries `@muqing-kg/smart-search-dsh@0.5.5`; the release notes and
+`SHA256SUMS.txt` identify the exact asset. The scoped bundle is not published
+to npm. For a locally packed release candidate, pass its explicit tarball path:
 
 ```sh
-dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.3.tgz
+dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.5.tgz
 ```
 
 The config dump should contain the `smart-search-dsh` row and
@@ -144,14 +145,15 @@ where available, but never forwards raw process stderr into the tool result.
 ## Update, Remove, and Rollback
 
 ```sh
-dsh plugin --profile desktop update @muqing-kg/smart-search-dsh
 dsh plugin --profile desktop remove @muqing-kg/smart-search-dsh
+dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.36/muqing-kg-smart-search-dsh-0.5.5.tgz
 dsh --profile desktop --dump-config
 ```
 
-To roll back, remove the current bundle and add an exact earlier package or
-tarball version with the same DSH command. Do not hand-edit the profile
-manifest, profile patch, bundle order, pnpm workspace, or credentials.
+A fixed-version tarball does not follow npm registry updates. To upgrade or
+roll back, remove the installed bundle and add the exact target release asset
+URL through DSH. Do not hand-edit the profile manifest, profile patch, bundle
+order, pnpm workspace, or credentials.
 
 ## Verification
 

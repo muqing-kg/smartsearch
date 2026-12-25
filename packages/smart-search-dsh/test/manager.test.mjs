@@ -174,6 +174,39 @@ test('close is bounded when a runtime answers initialization but ignores shutdow
   assert.throws(() => process.kill(pid, 0))
 })
 
+test('non-object protocol lines do not crash the host or block initialization', async (t) => {
+  const dir = tempDir()
+  const fixture = path.join(dir, 'non-object-output.cjs')
+  fs.writeFileSync(fixture, [
+    'let buffer = ""',
+    'process.stdout.write("null\\n[]\\n123\\n\\"text\\"\\ntrue\\n{bad json\\n")',
+    'process.stdin.setEncoding("utf8")',
+    'process.stdin.on("data", (chunk) => {',
+    '  buffer += chunk',
+    '  for (const line of buffer.split("\\n")) {',
+    '    try {',
+    '      const request = JSON.parse(line)',
+    '      if (request.method === "initialize") process.stdout.write(JSON.stringify({ id: request.id, result: { version: "test" } }) + "\\n")',
+    '      if (request.method === "shutdown") process.exit(0)',
+    '    } catch {}',
+    '  }',
+    '  buffer = ""',
+    '})',
+  ].join('\n'))
+  const manager = new DesktopManager({
+    executable: process.execPath,
+    executableArgs: [fixture],
+    configDir: dir,
+    requestTimeoutMs: 5_000,
+    shutdownTimeoutMs: 100,
+  })
+  t.after(async () => {
+    await manager.close()
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  })
+  assert.deepEqual(await manager.ensure(), { version: 'test' })
+})
+
 test('bundled runtime manages metadata, preview, save, revision and health reset through same-origin HTTP', async (t) => {
   const configDir = tempDir()
   const manager = new DesktopManager({ executable: BUNDLED_EXECUTABLE, configDir })

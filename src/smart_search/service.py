@@ -17,7 +17,6 @@ from .config import config
 from . import activity
 from .jev import JevClient, noul
 from .intent_router import (
-    CURRENT_INTENT_KEYWORDS as ROUTER_CURRENT_INTENT_KEYWORDS,
     DOCS_INTENT_KEYWORDS as ROUTER_DOCS_INTENT_KEYWORDS,
     FETCH_INTENT_KEYWORDS as ROUTER_FETCH_INTENT_KEYWORDS,
     build_rules_route,
@@ -67,17 +66,11 @@ from .sources import model_answer_problem, new_session_id, split_answer_and_sour
 from .utils import extract_unique_urls, search_prompt
 
 
-_AVAILABLE_MODELS_CACHE: dict[tuple[str, str], list[str]] = {}
-_AVAILABLE_MODELS_LOCK = asyncio.Lock()
-SOURCE_PROVENANCE_WARNING = (
-    source_message('extra_sources are retrieved in parallel and are not automatically used to verify generated content; use fetch on key URLs for claim-level evidence.')
-)
 MINIMUM_PROFILE_ERROR = (
     source_message('最低配置不满足：必须至少配置 main_search、docs_search、web_fetch 三类能力各一个 provider。')
 )
 OPENAI_COMPATIBLE_DIAGNOSE_COMMAND = "smart-search diagnose openai-compatible --format markdown"
 DOCS_INTENT_KEYWORDS = ROUTER_DOCS_INTENT_KEYWORDS
-ZH_CURRENT_KEYWORDS = ROUTER_CURRENT_INTENT_KEYWORDS
 FETCH_INTENT_KEYWORDS = ROUTER_FETCH_INTENT_KEYWORDS
 DEEP_ALLOWED_TOOLS = {
     "search",
@@ -93,19 +86,6 @@ DEEP_ALLOWED_TOOLS = {
     "context7-docs",
     "fetch",
     "map",
-}
-DEEP_TRIGGER_KEYWORDS = {
-    "深度搜索",
-    "深度调研",
-    "深入搜索",
-    "deep search",
-    "deep research",
-    "核验",
-    "验证",
-    "交叉验证",
-    "选型",
-    "对比",
-    "评测",
 }
 DEEP_HIGH_COMPLEXITY_KEYWORDS = {
     "对比",
@@ -505,11 +485,6 @@ def _attempt(
     return data
 
 
-def _attempt_from_exception(capability: str, provider: str, start: float, exc: BaseException) -> dict[str, Any]:
-    error_type, error = classify_provider_exception(exc)
-    return _attempt(capability, provider, "error", start, error_type=error_type, error=error)
-
-
 def _attempt_with_health(capability: str, provider: str, start: float, exc: BaseException) -> dict[str, Any]:
     """Record a raised optional-provider failure in persisted health, then report it."""
     error_type, error = classify_provider_exception(exc)
@@ -814,24 +789,6 @@ def _remaining_budget_seconds(start: float, timeout_seconds: float | None) -> fl
 OPENAI_COMPATIBLE_TIMEOUT_POLICY = "remaining_budget"
 
 
-def _attempt_timeout_seconds(
-    search_start: float,
-    timeout_seconds: float | None,
-    remaining_candidates: int | None = None,
-) -> float | None:
-    """Return the remaining search budget for the current candidate.
-
-    Model fallback is fail-over, not a time slice. Extra candidates must not
-    shrink the active model's timeout. ``remaining_candidates`` is accepted for
-    call-site compatibility and ignored.
-    """
-    del remaining_candidates
-    remaining_budget = _remaining_budget_seconds(search_start, timeout_seconds)
-    if remaining_budget is None:
-        return None
-    return max(0.001, remaining_budget)
-
-
 def _openai_fallback_model_inventory(
     fallback_models: list[str],
     available_models: list[str] | None = None,
@@ -920,29 +877,6 @@ def _append_openai_transport_attempts(
             }
         )
     return True
-
-
-def _normalize_source_results(results: list[dict] | None, provider: str) -> list[dict]:
-    normalized: list[dict] = []
-    for item in results or []:
-        url = (item.get("url") or item.get("link") or "").strip()
-        if not url:
-            continue
-        out = {"url": url, "provider": item.get("provider") or provider}
-        title = (item.get("title") or "").strip()
-        if title:
-            out["title"] = title
-        desc = (item.get("description") or item.get("content") or item.get("snippet") or "").strip()
-        if desc:
-            out["description"] = desc
-        published = item.get("published_date") or item.get("publishedDate") or item.get("publish_date")
-        if published:
-            out["published_date"] = published
-        source = item.get("source") or item.get("media")
-        if source:
-            out["source"] = source
-        normalized.append(out)
-    return normalized
 
 
 def _provider_names_from_attempts(attempts: list[dict]) -> list[str]:
@@ -1655,7 +1589,7 @@ def _minimum_profile_result(profile: str, capability_status: dict[str, Any]) -> 
 
 def validate_minimum_profile() -> dict[str, Any]:
     try:
-        config.intent_router_mode
+        _ = config.intent_router_mode
         profile = config.minimum_profile
     except ValueError as e:
         return {"ok": False, "error_type": "parameter_error", "error": str(e), "missing": []}
@@ -1820,22 +1754,6 @@ async def fetch_available_models(api_url: str, api_key: str) -> list[str]:
     for item in (data or {}).get("data", []) or []:
         if isinstance(item, dict) and isinstance(item.get("id"), str):
             models.append(item["id"])
-    return models
-
-
-async def get_available_models_cached(api_url: str, api_key: str) -> list[str]:
-    key = (api_url, api_key)
-    async with _AVAILABLE_MODELS_LOCK:
-        if key in _AVAILABLE_MODELS_CACHE:
-            return _AVAILABLE_MODELS_CACHE[key]
-
-    try:
-        models = await fetch_available_models(api_url, api_key)
-    except Exception:
-        models = []
-
-    async with _AVAILABLE_MODELS_LOCK:
-        _AVAILABLE_MODELS_CACHE[key] = models
     return models
 
 
@@ -2350,7 +2268,7 @@ async def search(
             raise ValueError(source_message('Invalid validation level: {0}', validation_level))
         if fallback_mode not in config._ALLOWED_FALLBACK_MODES:
             raise ValueError(source_message('Invalid fallback mode: {0}', fallback_mode))
-        config.intent_router_mode
+        _ = config.intent_router_mode
     except ValueError as exc:
         return _empty_search_result(start, new_session_id(), query, "parameter_error", str(exc))
     return await jev_search.search(
@@ -3108,6 +3026,7 @@ async def _probe_openai_compatible_search_shape(
                     if not remaining_tools:
                         raise
                     provider.tools = remaining_tools
+                    provider._remember_rejected_tool("x_search")
     except httpx.TimeoutException as e:
         return _diagnose_check_result(
             name=name,

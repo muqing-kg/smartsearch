@@ -1,10 +1,4 @@
-from typing import TYPE_CHECKING, List
 import re
-
-if TYPE_CHECKING:
-    # A runtime import would load providers/__init__.py, whose providers import this
-    # module back: importing smart_search.sources first then fails halfway.
-    from .providers.base import SearchResult
 
 _URL_PATTERN = re.compile(r'https?://[^\s<>"\'`，。、；：！？》）】\)]+')
 
@@ -19,66 +13,6 @@ def extract_unique_urls(text: str) -> list[str]:
             urls.append(url)
     return urls
 
-
-def format_extra_sources(tavily_results: list[dict] | None, firecrawl_results: list[dict] | None) -> str:
-    sections = []
-    idx = 1
-    urls = []
-    if firecrawl_results:
-        lines = ["## Extra Sources [Firecrawl]"]
-        for r in firecrawl_results:
-            title = r.get("title") or "Untitled"
-            url = r.get("url", "")
-            if len(url) == 0:
-                continue
-            if url in urls:
-                continue
-            urls.append(url)
-            desc = r.get("description", "")
-            lines.append(f"{idx}. **[{title}]({url})**")
-            if desc:
-                lines.append(f"   {desc}")
-            idx += 1
-        sections.append("\n".join(lines))
-    if tavily_results:
-        lines = ["## Extra Sources [Tavily]"]
-        for r in tavily_results:
-            title = r.get("title") or "Untitled"
-            url = r.get("url", "")
-            if url in urls:
-                continue
-            content = r.get("content", "")
-            lines.append(f"{idx}. **[{title}]({url})**")
-            if content:
-                lines.append(f"   {content}")
-            idx += 1
-        sections.append("\n".join(lines))
-    return "\n\n".join(sections)
-
-
-def format_search_results(results: List["SearchResult"]) -> str:
-    if not results:
-        return "No results found."
-
-    formatted = []
-    for i, result in enumerate(results, 1):
-        parts = [f"## Result {i}: {result.title}"]
-
-        if result.url:
-            parts.append(f"**URL:** {result.url}")
-
-        if result.snippet:
-            parts.append(f"**Summary:** {result.snippet}")
-
-        if result.source:
-            parts.append(f"**Source:** {result.source}")
-
-        if result.published_date:
-            parts.append(f"**Published:** {result.published_date}")
-
-        formatted.append("\n".join(parts))
-
-    return "\n\n---\n\n".join(formatted)
 
 fetch_prompt = """
 # Profile: Web Content Fetcher

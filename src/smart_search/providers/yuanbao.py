@@ -73,7 +73,7 @@ def _api_error(error: dict[str, Any], secrets: tuple[str, ...]) -> ProviderCallE
 def _normalize_page(raw: Any) -> dict[str, Any] | None:
     try:
         page = json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
+    except (TypeError, ValueError):
         return None
     if not isinstance(page, dict) or not page.get("url"):
         return None

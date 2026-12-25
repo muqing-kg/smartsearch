@@ -170,23 +170,6 @@ class Config:
         "XAI_STREAM": "OPENAI_COMPATIBLE_STREAM",
         "XAI_ENABLED": "OPENAI_COMPATIBLE_ENABLED",
     }
-    # Writing any of these invalidates the resolved-model cache.
-    _MODEL_CACHE_KEYS = frozenset({
-        "OPENAI_COMPATIBLE_API_URL",
-        "OPENAI_COMPATIBLE_API_KEY",
-        "OPENAI_COMPATIBLE_ENABLED",
-        "OPENAI_COMPATIBLE_MODEL",
-        "OPENAI_COMPATIBLE_FALLBACK_MODELS",
-        "OPENAI_COMPATIBLE_API_MODE",
-        "OPENAI_COMPATIBLE_TOOLS",
-        "OPENAI_COMPATIBLE_REASONING_EFFORT",
-        "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH",
-        "OPENAI_COMPATIBLE_STREAM",
-        "SMART_SEARCH_VALIDATION_LEVEL",
-        "SMART_SEARCH_FALLBACK_MODE",
-        "SMART_SEARCH_MINIMUM_PROFILE",
-        "SMART_SEARCH_INTENT_ROUTER",
-    })
     # Keys validated on write. The four original entries validate unconditionally;
     # the rest skip an empty value, which every getter already reads as "unset".
     _PLAIN_FLOAT_KEYS = frozenset({
@@ -215,7 +198,6 @@ class Config:
             cls._instance = super().__new__(cls)
             cls._instance._config_file = None
             cls._instance._config_dir_source = None
-            cls._instance._cached_model = None
         return cls._instance
 
     @staticmethod
@@ -621,8 +603,6 @@ class Config:
         except OSError:
             raise ValueError(tr('无法锁定或保存配置文件，请检查权限或稍后重试。')) from None
 
-        if (set(normalized_set) | set(normalized_unset)) & self._MODEL_CACHE_KEYS:
-            self._cached_model = None
         return {
             "ok": True,
             "errors": [],
@@ -819,25 +799,6 @@ class Config:
             return value, f"Invalid {key}: {value}. Supported values: {allowed_text}"
         return value, ""
 
-    def _float_value(self, key: str, default: str) -> float:
-        value = self._get_config_value(key, default) or default
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            raise ValueError(tr('Invalid {0}: {1}. Expected a number.', key, value))
-
-    def _float_info(self, key: str, default: str) -> tuple[float, str]:
-        try:
-            return self._float_value(key, default), ""
-        except ValueError as e:
-            return float(default), str(e)
-
-    def _bounded_float_value(self, key: str, default: str, minimum: float, maximum: float) -> float:
-        value = self._float_value(key, default)
-        if value < minimum or value > maximum:
-            raise ValueError(tr('Invalid {0}: {1}. Expected a number between {2:g} and {3:g}.', key, value, minimum, maximum))
-        return value
-
     def _positive_float_value(self, key: str, default: str) -> float:
         value = self._get_config_value(key, default) or default
         return self._parse_positive_float_value(key, value)
@@ -921,13 +882,6 @@ class Config:
             raise ValueError(tr('Invalid {0}: {1}. Expected a number.', key, raw_value))
         return value
 
-    @staticmethod
-    def _parse_plain_int_value(key: str, raw_value: object) -> int:
-        try:
-            return int(str(raw_value).strip())
-        except (TypeError, ValueError):
-            raise ValueError(tr('Invalid {0}: {1}. Expected an integer.', key, raw_value))
-
     def _non_negative_float_value(self, key: str, default: str) -> float:
         value = self._get_config_value(key, default) or default
         return self._parse_non_negative_float_value(key, value)
@@ -971,12 +925,6 @@ class Config:
     def _positive_float_info(self, key: str, default: str) -> tuple[float, str]:
         try:
             return self._positive_float_value(key, default), ""
-        except ValueError as e:
-            return float(default), str(e)
-
-    def _bounded_float_info(self, key: str, default: str, minimum: float, maximum: float) -> tuple[float, str]:
-        try:
-            return self._bounded_float_value(key, default, minimum, maximum), ""
         except ValueError as e:
             return float(default), str(e)
 

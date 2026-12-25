@@ -79,6 +79,19 @@ async def test_results_stop_at_max_results(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_malformed_pages_are_skipped(monkeypatch):
+    answer_wsa(monkeypatch, {"Response": {
+        "Pages": [None, 123, ["bad"], {"title": "No URL"}, page()],
+        "Version": "standard", "RequestId": "r",
+    }})
+
+    data = await search()
+
+    assert data["ok"] is True
+    assert [item["url"] for item in data["results"]] == ["https://view.inews.qq.com/a/1"]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("code", "error_type"), [
     ("AuthFailure.SignatureFailure", "auth_error"),
     ("InvalidParameter", "parameter_error"),

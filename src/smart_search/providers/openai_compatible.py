@@ -20,6 +20,7 @@ from ..provider_errors import ProviderCallError, classify_provider_exception, re
 _logger = logging.getLogger(__name__)
 _ssl_warning_emitted = False
 _STREAM_BREAKERS: dict[tuple[str, str, str], dict[str, Any]] = {}
+_REJECTED_TOOLS: set[tuple[str, str, str]] = set()
 STREAM_BREAKER_FAILURE_THRESHOLD = 2
 STREAM_BREAKER_COOLDOWN_SECONDS = 600.0
 SLOW_FAILURE_SECONDS = 10.0
@@ -110,6 +111,7 @@ def _stream_breaker_key(api_url: str, model: str, api_mode: str) -> tuple[str, s
 
 def reset_openai_compatible_breakers() -> None:
     _STREAM_BREAKERS.clear()
+    _REJECTED_TOOLS.clear()
 
 
 class _StopAtDeadline(stop_base):
@@ -187,6 +189,8 @@ class OpenAICompatibleSearchProvider(BaseSearchProvider):
         invalid_tools = [tool for tool in self.tools if tool not in RESPONSES_TOOL_TYPES]
         if invalid_tools:
             raise ValueError(source_message('Unsupported OpenAI-compatible tools: {0}', ", ".join(invalid_tools)))
+        if self._rejection_key() in _REJECTED_TOOLS and any(tool in WEB_SEARCH_TOOL_TYPES for tool in self.tools):
+            self.tools = [tool for tool in self.tools if tool != "x_search"]
         self.reasoning_effort = str(reasoning_effort or "").strip().lower()
         if self.reasoning_effort and self.reasoning_effort not in RESPONSES_REASONING_EFFORTS:
             raise ValueError(source_message('Unsupported OpenAI-compatible reasoning effort: {0}', self.reasoning_effort))
@@ -200,6 +204,13 @@ class OpenAICompatibleSearchProvider(BaseSearchProvider):
         self.last_web_search_verified = False
         self._observing_web_search = False
         self._search_deadline_monotonic: float | None = None
+
+    def _rejection_key(self) -> tuple[str, str, str]:
+        return (normalize_openai_compatible_api_url(self.api_url), self.model, self.api_mode)
+
+    def _remember_rejected_tool(self, tool: str) -> None:
+        if tool == "x_search":
+            _REJECTED_TOOLS.add(self._rejection_key())
 
     def set_search_deadline(self, deadline_monotonic: float | None) -> None:
         """Set by the service for one main-search candidate; standalone calls stay unchanged."""
@@ -376,6 +387,8 @@ class OpenAICompatibleSearchProvider(BaseSearchProvider):
             remaining_tools = [tool for tool in self.tools if tool != "x_search"]
             if not remaining_tools:
                 raise
+            self.tools = remaining_tools
+            self._remember_rejected_tool("x_search")
             payload = self._build_search_payload(
                 search_prompt,
                 time_context + query + platform_prompt,

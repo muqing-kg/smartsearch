@@ -11,7 +11,6 @@ from smart_search.provider_health import ProviderHealthStore
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(service.config, "_config_file", tmp_path / "config.json")
-    monkeypatch.setattr(service.config, "_cached_model", None)
     store = ProviderHealthStore(tmp_path / "provider_health.json", cooldown_seconds=900, failure_threshold=2)
     monkeypatch.setattr(service, "provider_health", store)
     return store

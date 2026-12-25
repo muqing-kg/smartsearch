@@ -38,7 +38,6 @@
   "scripts": {
     "build:runtime": "node scripts/build-runtime.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:installed": "node --test test/runner.test.mjs test/manager.test.mjs",
     "verify:runtime": "node scripts/verify-runtime.mjs",
     "check:package": "node scripts/check-package.mjs",
     "lifecycle:isolated": "node scripts/isolated-profile-lifecycle.mjs"

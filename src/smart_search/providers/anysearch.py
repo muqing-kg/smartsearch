@@ -136,9 +136,6 @@ class AnySearchProvider(BaseSearchProvider):
         arguments = {"domain": domain} if domain else {}
         return await self.call_tool("get_sub_domains", arguments)
 
-    async def list_domains(self, domain: str = "") -> str:
-        return await self.get_sub_domains(domain)
-
     async def list_available_domains(self) -> str:
         start = time.time()
         payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}

@@ -149,6 +149,7 @@ export class DesktopManager {
         } catch {
           continue
         }
+        if (!message || typeof message !== 'object' || Array.isArray(message)) continue
         if (!Number.isInteger(message.id) || !this.pending.has(message.id)) continue
         const entry = this.pending.get(message.id)
         if (entry.child !== child) continue

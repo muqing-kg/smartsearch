@@ -907,7 +907,6 @@ def test_ssl_verify_default():
     from smart_search.config import Config
     c = Config.__new__(Config)
     c._config_file = None
-    c._cached_model = None
     assert c.ssl_verify_enabled is True
 
 
@@ -917,7 +916,6 @@ def test_ssl_verify_disabled(monkeypatch):
     from smart_search.config import Config
     c = Config.__new__(Config)
     c._config_file = None
-    c._cached_model = None
     assert c.ssl_verify_enabled is False
 
 
@@ -927,7 +925,6 @@ def test_ssl_verify_disabled_zero(monkeypatch):
     from smart_search.config import Config
     c = Config.__new__(Config)
     c._config_file = None
-    c._cached_model = None
     assert c.ssl_verify_enabled is False
 
 
@@ -1253,8 +1250,13 @@ async def test_rejected_x_search_retries_with_remaining_web_tool(monkeypatch, st
         "https://relay.example/v1", "dummy", "sol", stream, "responses", tools=["web_search", "x_search"]
     )
     assert "A cited answer" in await provider.search("current fact")
+    repeat = OpenAICompatibleSearchProvider(
+        "https://relay.example/v1", "dummy", "sol", stream, "responses", tools=["web_search", "x_search"]
+    )
+    assert "A cited answer" in await repeat.search("another fact")
     assert [[tool["type"] for tool in body.get("tools", [])] for body in bodies] == [
         ["web_search", "x_search"],
+        ["web_search"],
         ["web_search"],
     ]
 
