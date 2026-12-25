@@ -721,13 +721,23 @@ async def search(
             selected, scores = [], {}
             selection_source = "jev"
             phase_start = time.monotonic()
-            if judge_available:
+            # Large follow-up sets are already bounded by local attempts and gaps.
+            followup_local = round_number > 1 and len(candidates) > 16
+            if judge_available and not followup_local:
                 try:
-                    selected, scores = await select_channels(
-                        client, query, candidates, evidence=evidence,
-                        history=[{"attempts": attempts, "assessment": assessment}], validation=validation,
-                        platform=platform, require_read=require_read,
-                    )
+                    # A routing judgment is a lookup, not the whole research
+                    # budget. Keep enough time for evidence and its reader.
+                    available = retrieval_deadline - time.monotonic()
+                    selection_budget = min(settings.timeout, available * .5) if available > settings.timeout else available
+                    retrieval_limit, client.deadline = client.deadline, min(client.deadline, time.monotonic() + max(0.0, selection_budget))
+                    try:
+                        selected, scores = await select_channels(
+                            client, query, candidates, evidence=evidence,
+                            history=[{"attempts": attempts, "assessment": assessment}], validation=validation,
+                            platform=platform, require_read=require_read,
+                        )
+                    finally:
+                        client.deadline = retrieval_limit
                     execution.record("selection", "ok", phase_start, settings.timeout)
                 except ProviderCallError as exc:
                     failure, judge_available, degraded = exc, False, True
@@ -741,8 +751,9 @@ async def search(
                 if not selected:
                     stopped = "no_suitable_channels"
                     break
-                selection_source = "local" if local_mode else "capability_fallback"
-                degraded = degraded or not local_mode
+                deliberate_local = local_mode or (judge_available and followup_local)
+                selection_source = "local" if deliberate_local else "capability_fallback"
+                degraded = degraded or (not local_mode and not deliberate_local)
             round_info: dict = {"round": round_number, "selected_channels": selected, "scores": scores, "selection_source": selection_source}
             rounds.append(round_info)
             # Selection can consume the last millisecond; never schedule fresh work

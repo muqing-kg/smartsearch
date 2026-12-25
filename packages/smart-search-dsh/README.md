@@ -30,17 +30,17 @@ archive declares no install lifecycle script, so it does not add an
 Use DSH's public plugin command instead of editing those files yourself:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.36/muqing-kg-smart-search-dsh-0.5.5.tgz
+dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.38/muqing-kg-smart-search-dsh-0.5.7.tgz
 dsh --profile desktop --dump-config
 ```
 
-The core CLI version and the DSH bundle version are independent. The `v0.1.36`
-release carries `@muqing-kg/smart-search-dsh@0.5.5`; the release notes and
+The core CLI version and the DSH bundle version are independent. The `v0.1.38`
+release carries `@muqing-kg/smart-search-dsh@0.5.7`; the release notes and
 `SHA256SUMS.txt` identify the exact asset. The scoped bundle is not published
 to npm. For a locally packed release candidate, pass its explicit tarball path:
 
 ```sh
-dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.5.tgz
+dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.7.tgz
 ```
 
 The config dump should contain the `smart-search-dsh` row and
@@ -146,7 +146,7 @@ where available, but never forwards raw process stderr into the tool result.
 
 ```sh
 dsh plugin --profile desktop remove @muqing-kg/smart-search-dsh
-dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.36/muqing-kg-smart-search-dsh-0.5.5.tgz
+dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.38/muqing-kg-smart-search-dsh-0.5.7.tgz
 dsh --profile desktop --dump-config
 ```
 

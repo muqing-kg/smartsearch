@@ -13,7 +13,7 @@ import pytest
 
 from smart_search import service
 from smart_search.jev import JevClient, assess_evidence, filter_evidence, noul
-from smart_search.jev_search import available_channels, search as execute_loop
+from smart_search.jev_search import available_channels, search as execute_loop, select_channels
 from smart_search.provider_errors import ProviderCallError
 
 
@@ -566,6 +566,64 @@ async def test_deadline_cancels_remote_judgment_and_reports_timeout(monkeypatch,
 
 
 @pytest.mark.asyncio
+async def test_oversized_selection_batches_are_bounded_concurrent_and_preserve_scores(monkeypatch, configured):
+    candidates = [{
+        "id": f"c{index}", "operation": "search", "provider": "p", "capability": "web_search",
+        "query": "question", "description": "x" * 18000, "guidance": "", "preference_rank": index,
+    } for index in range(4)]
+    client = JevClient(configured, time.monotonic() + 5)
+    active = peak = batches = 0
+
+    async def evaluate(state, questions, phase):
+        nonlocal active, peak, batches
+        active += 1
+        peak = max(peak, active)
+        batches += 1
+        try:
+            await asyncio.sleep(.02)
+            assert len(json.dumps({"state": state, "questions": questions}, ensure_ascii=False)) <= 32000
+            return {
+                key: .95 if state["available_channels"][int(key.removeprefix("channel_"))]["id"] == "c3" else .01
+                for key in questions
+            }
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(client, "evaluate", evaluate)
+    selected, scores = await select_channels(client, "question", candidates, evidence=[], history=[], validation="")
+    assert batches == 4 and peak == 1
+    assert [item["id"] for item in selected] == ["c3"]
+    assert scores == {"c0": .01, "c1": .01, "c2": .01, "c3": .95}
+
+
+@pytest.mark.asyncio
+async def test_selection_bounds_evidence_and_history_before_remote_routing(monkeypatch, configured):
+    client = JevClient(configured, time.monotonic() + 5)
+    evidence = [{
+        "id": f"e{index}", "title": "Relevant evidence", "url": f"https://example.org/{index}",
+        "provider": "p", "content": ("relevant evidence " * 600), "read": True,
+    } for index in range(8)]
+    history = [{"attempts": [], "assessment": {"status": "partial", "gaps": [str(index)]}} for index in range(3)]
+    seen = {}
+
+    async def evaluate(state, questions, phase):
+        seen["state"] = state
+        return {key: .9 for key in questions}
+
+    monkeypatch.setattr(client, "evaluate", evaluate)
+    candidates = [{
+        "id": "c0", "operation": "search", "provider": "p", "capability": "web_search",
+        "query": "question", "description": "search", "guidance": "", "preference_rank": 0,
+    }]
+    await select_channels(client, "question", candidates, evidence=evidence, history=history, validation="")
+
+    assert len(json.dumps(seen["state"]["evidence"], ensure_ascii=False)) <= 6000
+    assert seen["state"]["search_history"] == [{
+        "attempts": [], "assessment": {"status": "partial", "gaps": ["2"]},
+    }]
+
+
+@pytest.mark.asyncio
 async def test_assessment_failure_returns_evidence_with_unknown_status(monkeypatch, configured):
     calls = 0
 
@@ -675,7 +733,9 @@ async def test_missing_jev_key_is_config_error_without_search(monkeypatch, confi
 async def test_real_http_contract_retries_throttling_and_masks_errors(monkeypatch, configured):
     requests = []
     pauses = []
+    proxy_lookups = []
     original_client = httpx.AsyncClient
+    monkeypatch.setattr("smart_search.jev.system_proxy_for", lambda url: proxy_lookups.append(url))
 
     async def handler(request):
         requests.append(request)
@@ -698,6 +758,7 @@ async def test_real_http_contract_retries_throttling_and_masks_errors(monkeypatc
     result = await client.evaluate({"input": "known evidence"}, {"relevant": noul("Relevant?", "yes", "no")}, "test")
     assert result == {"relevant": 0.9}
     assert pauses == [0.5, 1.0]
+    assert proxy_lookups == ["https://api.typesafe.ai/v1/systemone"]
 
     async def rejected(request):
         return httpx.Response(401, text="Invalid credential jev-test-secret")
@@ -1592,3 +1653,45 @@ async def test_research_budget_limits_are_distinct(monkeypatch, configured, tmp_
     assert result["routing_decision"]["limits"]["channels_per_round"] == channels
     assert result["routing_decision"]["limits"]["rounds"] == rounds
     assert result["budget"] == level
+
+
+@pytest.mark.asyncio
+async def test_quick_followup_routes_large_candidate_set_locally(monkeypatch, configured, tmp_path):
+    from smart_search import jev_search
+
+    selection_calls = 0
+
+    async def judge(self, state, questions, timeout):
+        nonlocal selection_calls
+        if "available_channels" in state:
+            selection_calls += 1
+            ids = [item["id"] for item in state["available_channels"]]
+            scores = {f"channel_{i}": .95 if item_id.endswith(":0") else .02
+                      for i, item_id in enumerate(ids)}
+        elif "synthesize" in questions:
+            scores = {"synthesize": .01}
+        elif "answer" in state:
+            scores = {"substantive": .99, "contradicted": .01}
+        else:
+            scores = {question: .95 if question == "useful" or
+                      question == "sufficient" and state["unique_read_sources"] >= 2 else .2
+                      for question in questions}
+        return answer_payload(questions, scores)
+
+    async def execute(self, channel, query):
+        return [{"url": f"https://example.org/{channel['id'].replace(':', '-')}",
+                 "title": "Read source", "content": "Actual source text for the research answer.",
+                 "provider": "exa", "read": True}]
+
+    channels = [{"id": f"exa:search:{i}", "provider": "exa", "operation": "search",
+                 "capability": "docs_search", "url": "", "query": "question", "reason": "initial",
+                 "subquestion_id": "", "preference_rank": i} for i in range(18)]
+    monkeypatch.setattr(JevClient, "_request", judge)
+    monkeypatch.setattr(jev_search, "available_channels", lambda *args, **kwargs: channels)
+    monkeypatch.setattr(jev_search.ChannelExecutor, "execute", execute)
+    plan = service.build_deep_research_plan("What changed recently in the documents?", budget="quick")
+    result = await run_loop("What changed recently in the documents?", research_plan=plan, timeout_seconds=30)
+    assert result["ok"] and not result["degraded"]
+    assert selection_calls == 1
+    assert [item["selection_source"] for item in result["routing_decision"]["rounds"]] == ["jev", "local"]
+    assert result["routing_decision"]["stop_reason"] == "sufficient"

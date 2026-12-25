@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .provider_errors import ProviderCallError, provider_call_error
+from .network import system_proxy_for
 
 
 JEV_DEFAULTS = {
@@ -195,7 +196,7 @@ class JevClient:
         endpoint = self.settings.api_url
         if not endpoint.endswith("/systemone"):
             endpoint += "/systemone"
-        async with httpx.AsyncClient(timeout=timeout, verify=self.verify) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=self.verify, proxy=system_proxy_for(endpoint)) as client:
             for attempt in range(3):
                 response = await client.post(
                     endpoint,
@@ -270,7 +271,8 @@ async def select_channels(client: JevClient, query: str, candidates: list[dict],
     state = {
         "question": query, "validation": validation, "platform": platform,
         "max_channels_this_round": client.settings.max_channels,
-        "available_channels": candidates, "evidence": evidence_preview(evidence, query=query), "search_history": _selection_history(history),
+        "available_channels": candidates, "evidence": evidence_preview(evidence, max_chars=6000, query=query),
+        "search_history": _selection_history(history[-1:]),
         "require_read_evidence": require_read,
     }
     questions = {
@@ -292,10 +294,10 @@ async def select_channels(client: JevClient, query: str, candidates: list[dict],
     # before dispatch, retaining every action and remapping local question IDs.
     # Repeating full action descriptions and queries can otherwise exceed Jev's
     # context window during later research rounds.
-    answers = {}
-    offset = 0
+    batches = []
+    offset, max_batch = 0, None
     while offset < len(candidates):
-        size = len(candidates) - offset
+        size = min(len(candidates) - offset, max_batch or len(candidates) - offset)
         while True:
             batch = candidates[offset:offset + size]
             batch_state = {**state, "available_channels": batch}
@@ -310,9 +312,28 @@ async def select_channels(client: JevClient, query: str, candidates: list[dict],
                     raise ProviderCallError("quality_error", "Jev selection state exceeds the bounded request size")
                 break
             size = max(1, size // 2)
-        scores = await client.evaluate(batch_state, batch_questions, "selection")
-        answers.update({f"channel_{offset + i}": scores[f"channel_{i}"] for i in range(len(batch))})
-        offset += size
+        batches.append((offset, batch_state, batch_questions))
+        offset, max_batch = offset + size, size
+    # The router serializes work internally; parallel batches only wait longer.
+    semaphore = asyncio.Semaphore(1)
+
+    async def rank_batch(batch_offset, batch_state, batch_questions):
+        async with semaphore:
+            scores = await client.evaluate(batch_state, batch_questions, "selection")
+            return batch_offset, len(batch_questions), scores
+
+    tasks = [asyncio.create_task(rank_batch(batch_offset, batch_state, batch_questions))
+             for batch_offset, batch_state, batch_questions in batches]
+    try:
+        ranked_batches = await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+    answers = {}
+    for batch_offset, batch_size, scores in ranked_batches:
+        answers.update({f"channel_{batch_offset + i}": scores[f"channel_{i}"] for i in range(batch_size)})
     ranked = sorted(enumerate(candidates), key=lambda pair: (-answers[f"channel_{pair[0]}"], pair[1].get("preference_rank", 0)))
     selected, fetch_urls = [], set()
     if require_read:
