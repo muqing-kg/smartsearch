@@ -532,6 +532,21 @@ async def plan(query: str, validation: str, *, allow_remote: bool = False, mode:
             return {**base, "ok": False, "error_type": "config_error", "error": source_message('TYPESAFE_API_KEY is not configured')}
         client = JevClient(settings, time.monotonic() + settings.timeout, verify=svc.config.ssl_verify_enabled)
         selected, scores = await select_channels(client, query, candidates, evidence=[], history=[], validation=validation)
+        if not selected and rules.required_capabilities:
+            selected = [
+                item for item in candidates
+                if item.get("capability") in rules.required_capabilities
+            ][:settings.max_channels]
+            if selected:
+                return {
+                    **base, "ok": True, "error_type": "", "error": "",
+                    "available_channels": candidates, "selected_channels": selected, "scores": scores,
+                    "required_capabilities": list(dict.fromkeys(item["capability"] for item in selected)),
+                    "provider_selection": "local_fallback", "validation_level": validation,
+                    "router_engines_used": ["jev", "rules"], "degraded": True,
+                    "degraded_reason": "Jev returned no confident channel; used local rule capabilities instead.",
+                    "jev_usage": client.usage(), "elapsed_ms": svc._elapsed_ms(start),
+                }
         return {
             **base, "ok": bool(selected), "error_type": "" if selected else "evidence_error",
             "error": "" if selected else "No suitable configured channels",

@@ -1,6 +1,6 @@
 {
   "name": "@muqing-kg/smart-search",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "description": "CLI-first multi-source web research with an OpenAI-compatible main search provider, Exa, Context7, Zhipu, Tavily, Firecrawl, and Deep Research planning.",
   "license": "MIT",
   "homepage": "https://github.com/muqing-kg/smartsearch#readme",
@@ -39,12 +39,12 @@
   },
   "smartSearchBinary": true,
   "optionalDependencies": {
-    "@muqing-kg/smart-search-darwin-x64": "0.1.35",
-    "@muqing-kg/smart-search-darwin-arm64": "0.1.35",
-    "@muqing-kg/smart-search-win32-x64": "0.1.35",
-    "@muqing-kg/smart-search-win32-arm64": "0.1.35",
-    "@muqing-kg/smart-search-linux-x64": "0.1.35",
-    "@muqing-kg/smart-search-linux-arm64": "0.1.35"
+    "@muqing-kg/smart-search-darwin-x64": "0.1.36",
+    "@muqing-kg/smart-search-darwin-arm64": "0.1.36",
+    "@muqing-kg/smart-search-win32-x64": "0.1.36",
+    "@muqing-kg/smart-search-win32-arm64": "0.1.36",
+    "@muqing-kg/smart-search-linux-x64": "0.1.36",
+    "@muqing-kg/smart-search-linux-arm64": "0.1.36"
   },
   "keywords": [],
   "author": ""

@@ -1469,6 +1469,23 @@ async def test_local_route_does_not_call_jev_or_require_its_key(monkeypatch, con
 
 
 @pytest.mark.asyncio
+async def test_remote_route_uses_local_capabilities_when_jev_is_not_confident(monkeypatch, configured):
+    from smart_search import jev_search
+
+    async def uncertain(*args, **kwargs):
+        return [], {"context7:search": 0.28, "tavily:search": 0.16}
+
+    monkeypatch.setattr(jev_search, "select_channels", uncertain)
+    result = await service.route("Python 3.14 pathlib.Path documentation", mode="jev", allow_remote=True)
+
+    assert result["ok"]
+    assert result["selected_channels"][0]["capability"] == "docs_search"
+    assert result["provider_selection"] == "local_fallback"
+    assert result["router_engines_used"] == ["jev", "rules"]
+    assert result["degraded"] is True
+
+
+@pytest.mark.asyncio
 async def test_preferred_provider_is_visible_and_breaks_equal_suitability_ties(monkeypatch, configured):
     monkeypatch.setenv("CONTEXT7_API_KEY", "fixture-context7")
     monkeypatch.setenv("SMART_SEARCH_RESEARCH_PREFERRED_PROVIDERS", "context7,exa")

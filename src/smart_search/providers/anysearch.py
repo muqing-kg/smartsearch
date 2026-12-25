@@ -29,6 +29,16 @@ def _extract_text(result: dict[str, Any]) -> str:
     return ""
 
 
+def _parse_extract_payload(text: str) -> dict[str, Any] | None:
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("content"), str) or not payload["content"].strip():
+        return None
+    return payload
+
+
 def _parse_markdown_results(text: str) -> list[dict[str, str]]:
     results: list[dict[str, str]] = []
     current: dict[str, str] | None = None
@@ -255,17 +265,39 @@ class AnySearchProvider(BaseSearchProvider):
         result = data.get("result") or {}
         text = _extract_text(result)
         is_error = bool(result.get("isError"))
-        parsed_results = [] if is_error else _parse_markdown_results(text)
-        if text and not is_error and not parsed_results:
+        parsed_results = []
+        extract_payload = None
+        extracted_title = ""
+        extracted_url = ""
+        if not is_error and name == "extract":
+            extract_payload = _parse_extract_payload(text)
+        if extract_payload is not None:
+            text = extract_payload["content"]
+            extracted_title = extract_payload.get("title")
+            extracted_url = extract_payload.get("url")
+            extracted_title = extracted_title.strip() if isinstance(extracted_title, str) else ""
+            extracted_url = extracted_url.strip() if isinstance(extracted_url, str) else ""
             parsed_results = [
                 {
-                    "title": f"{name} structured evidence",
-                    "url": "",
+                    "title": extracted_title or arguments.get("url") or "AnySearch structured evidence",
+                    "url": extracted_url or arguments.get("url") or "",
                     "description": text[:500],
                     "evidence_type": "structured",
                     "raw_content": text,
                 }
             ]
+        elif not is_error:
+            parsed_results = _parse_markdown_results(text)
+            if text and not parsed_results:
+                parsed_results = [
+                    {
+                        "title": f"{name} structured evidence",
+                        "url": "",
+                        "description": text[:500],
+                        "evidence_type": "structured",
+                        "raw_content": text,
+                    }
+                ]
         output: dict[str, Any] = {
             "ok": not is_error,
             "provider": "anysearch",
@@ -279,6 +311,11 @@ class AnySearchProvider(BaseSearchProvider):
         for key in ("query", "domain", "sub_domain", "url"):
             if arguments.get(key):
                 output[key] = arguments[key]
+        if extract_payload is not None:
+            if extracted_title:
+                output["title"] = extracted_title
+            if extracted_url:
+                output["url"] = extracted_url
         if isinstance(arguments.get("sub_domain_params"), dict):
             output["sub_domain_params_keys"] = sorted(arguments["sub_domain_params"])
         if is_error:

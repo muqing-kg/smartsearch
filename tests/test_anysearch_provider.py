@@ -188,6 +188,67 @@ async def test_anysearch_extract_non_positive_max_length_preserves_normalized_pa
     assert "max_length" not in data
 
 
+def _anysearch_extract_json_response(payload: dict) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]},
+        },
+        request=httpx.Request("POST", "https://api.anysearch.com/mcp"),
+    )
+
+
+@pytest.mark.asyncio
+async def test_anysearch_extract_unwraps_json_text_into_readable_markdown(monkeypatch):
+    markdown = '# 标题\n\n包含 "引号"、中文与反斜杠 \\ 的正文。'
+    FakeAnySearchClient.response = _anysearch_extract_json_response(
+        {"url": "https://example.com/final", "title": "示例页面", "content": markdown}
+    )
+    monkeypatch.setattr("smart_search.providers.anysearch.httpx.AsyncClient", FakeAnySearchClient)
+
+    provider = AnySearchProvider("https://api.anysearch.com/mcp", "as-test-secret")
+    data = json.loads(await provider.extract("https://example.com/start", max_length=1000))
+
+    assert data["ok"] is True
+    assert data["content"] == markdown
+    assert data["raw_content"] == markdown
+    assert data["title"] == "示例页面"
+    assert data["url"] == "https://example.com/final"
+    assert data["total"] == 1
+    assert data["results"] == [
+        {
+            "title": "示例页面",
+            "url": "https://example.com/final",
+            "description": markdown[:500],
+            "evidence_type": "structured",
+            "raw_content": markdown,
+        }
+    ]
+    assert data["max_length"] == 1000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("max_length", [12, 0, -1])
+async def test_anysearch_extract_decodes_before_optional_truncation(monkeypatch, max_length):
+    markdown = "# 标题\n\n" + "正文内容" * 20
+    FakeAnySearchClient.response = _anysearch_extract_json_response(
+        {"url": "https://example.com", "title": "长页面", "content": markdown}
+    )
+    monkeypatch.setattr("smart_search.providers.anysearch.httpx.AsyncClient", FakeAnySearchClient)
+
+    provider = AnySearchProvider("https://api.anysearch.com/mcp", "as-test-secret")
+    data = json.loads(await provider.extract("https://example.com", max_length=max_length))
+    expected = markdown[:max_length] if max_length > 0 else markdown
+
+    assert data["content"] == expected
+    assert data["raw_content"] == expected
+    assert data["results"][0]["raw_content"] == expected
+    assert data["results"][0]["description"] == expected[:500]
+    assert (data.get("max_length") == max_length) if max_length > 0 else ("max_length" not in data)
+
+
 def test_parse_sub_domain_params_merges_json_and_key_values():
     params = parse_sub_domain_params(
         '{"type":"legacy","source":"json"}',

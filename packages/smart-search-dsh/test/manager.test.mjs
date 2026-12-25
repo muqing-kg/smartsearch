@@ -10,6 +10,9 @@ import { DesktopManager, sanitizeApplyResult, sanitizeState, scrubPrivate } from
 import { createManagerHandler } from '../src/web.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const expectedRuntimeVersion = fs.readFileSync(path.join(packageRoot, '..', '..', 'pyproject.toml'), 'utf8')
+  .match(/^version = "([^"]+)"/m)?.[1]
+assert.ok(expectedRuntimeVersion, 'repository pyproject must declare the runtime version')
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'smart-search-manager-'))
@@ -186,7 +189,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
   const initial = await initialResponse.json()
   assert.equal(initial.ok, true)
   const state = initial.state
-  assert.equal(state.version, '0.1.35')
+  assert.equal(state.version, expectedRuntimeVersion)
   assert.ok(state.metadata.fields.length >= 100)
   assert.equal(state.metadata.fields.find((field) => field.key === 'OPENAI_COMPATIBLE_API_KEY').kind, 'secret')
   assert.equal(state.metadata.fields.some((field) => field.key.startsWith('XAI_')), false)
