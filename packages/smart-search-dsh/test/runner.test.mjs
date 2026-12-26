@@ -86,7 +86,19 @@ test('runs the research command with --budget extra args', async () => {
 
   assert.equal(result.ok, true)
   assert.equal(result.command, 'research')
-  assert.deepEqual(result.result.args, ['--compact', '--budget', 'deep', '--format', 'json'])
+  assert.deepEqual(result.result.args, ['--timeout', '2.7', '--compact', '--budget', 'deep', '--format', 'json'])
+})
+
+test('keeps an explicit research timeout instead of adding the configured budget', async () => {
+  const result = await runSmartSearchCli({
+    command: 'research',
+    input: 'AI news',
+    config: mockConfig(),
+    extraArgs: ['--timeout', '120', '--budget', 'quick'],
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.result.args, ['--compact', '--timeout', '120', '--budget', 'quick', '--format', 'json'])
 })
 
 test('runs the map command with a valid URL', async () => {

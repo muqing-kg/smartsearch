@@ -1471,6 +1471,7 @@ async def research(
     fallback: str = "auto",
     stream: bool | None = None,
     include_evidence: bool = True,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
     start = time.time()
     question = query.strip()
@@ -1484,7 +1485,17 @@ async def research(
         }
     level = _deep_budget(budget or "deep")
     plan = build_deep_research_plan(question, budget=level, evidence_dir=evidence_dir)
-    timeout = min(config.search_timeout, {"quick": 45, "standard": 120, "deep": config.search_timeout}[level])
+    try:
+        timeout = _resolve_search_timeout(timeout_seconds)
+    except ValueError as exc:
+        return {
+            "ok": False, "error_type": "parameter_error",
+            "error": str(exc),
+            "question": question, "mode": "deep_research_execution",
+            "route_policy_version": RESEARCH_ROUTE_POLICY_VERSION, "elapsed_ms": _elapsed_ms(start),
+        }
+    if timeout_seconds is None:
+        timeout = min(timeout, {"quick": 90, "standard": 120, "deep": config.search_timeout}[level])
     result = await jev_search.search(
         question, validation="strict" if level == "deep" else "balanced", fallback=fallback_mode,
         providers="auto", timeout_seconds=timeout, stream=stream, research_plan=plan, single_pass=False,

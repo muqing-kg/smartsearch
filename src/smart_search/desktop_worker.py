@@ -9,7 +9,7 @@ import json
 import sys
 import threading
 
-from . import activity, cli, service, ui_api
+from . import activity, cli, service
 from .config import config
 from .desktop_catalog import command_arguments
 from .i18n import Message, render_messages, use_language
@@ -35,9 +35,6 @@ async def execute(payload: dict) -> dict:
                         payload["params"]["provider"], overrides=payload["params"].get("overrides", {}), record_health=False)
                     presence_complete = result.get("probe") == "presence" and result.get("status") == "configured"
                     code = 0 if result.get("ok") or presence_complete else 4
-                elif payload["method"] == "skills.install":
-                    result = ui_api.skills_install(payload["params"])
-                    code = 0 if result.get("ok") else 5
                 elif payload["command"] == "regression":
                     result = await service.smoke("mock")
                     code = 0 if result.get("ok") else 5

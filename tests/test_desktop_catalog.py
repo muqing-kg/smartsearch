@@ -184,7 +184,7 @@ def test_every_status_label_has_both_languages():
         assert HAN.search(entry["zh"]) or key in {"ok"}, f"{key} zh label looks untranslated"
 
 
-@pytest.mark.parametrize("value,expected", [("closed", "未冷却"), ("cooldown", "冷却中"), ("up_to_date", "已是最新")])
+@pytest.mark.parametrize("value,expected", [("closed", "未冷却"), ("cooldown", "冷却中")])
 def test_status_label_translates(value, expected):
     assert status_label(value) == expected
 

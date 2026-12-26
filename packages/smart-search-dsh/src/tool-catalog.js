@@ -425,6 +425,21 @@ export const SMART_SEARCH_COMMAND_CATALOG = Object.freeze([
         "advanced": false
       },
       {
+        "name": "timeout",
+        "label": "Timeout (seconds)",
+        "help": "Total time budget for this research call in seconds; overrides the research depth time limit.",
+        "flags": [
+          "--timeout"
+        ],
+        "kind": "float",
+        "choices": [],
+        "required": false,
+        "default": null,
+        "multiple": false,
+        "nargs": null,
+        "advanced": true
+      },
+      {
         "name": "evidence_dir",
         "label": "Research evidence directory",
         "help": "Directory for evidence collected during research.",

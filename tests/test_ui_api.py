@@ -6,7 +6,6 @@ import pytest
 
 from smart_search import service, ui_api
 from smart_search.provider_health import ProviderHealthStore
-from smart_search.skill_installer import SKILL_TARGETS
 
 
 @pytest.fixture
@@ -22,7 +21,6 @@ def test_state_is_json_serialisable_and_complete(isolated):
     json.dumps(payload)
     assert payload["ok"] is True
     assert len(payload["metadata"]["fields"]) == len(service.config._CONFIG_KEYS - service.config.RETIRED_ROUTER_KEYS)
-    assert len(payload["skill_targets"]) == len(SKILL_TARGETS)
 
 
 def test_state_masks_every_secret(isolated):
@@ -112,16 +110,6 @@ def test_reset_health_clears_a_real_cooldown(isolated):
     result = ui_api.reset_health({"providers": ["zhipu"]})
     assert result["cleared"] == ["zhipu"]
     assert isolated.status("zhipu")["state"] == "closed"
-
-
-def test_skills_status_is_read_only(isolated):
-    result = ui_api.skills_status()
-    assert result["ok"] is True
-    assert result["selected"]
-
-
-def test_skills_status_rejects_an_unknown_target(isolated):
-    assert ui_api.skills_status("not-an-editor")["error_type"] == "parameter_error"
 
 
 # ---- write path ---------------------------------------------------------

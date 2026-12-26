@@ -651,6 +651,27 @@ async def test_research_context7_docs_uses_selected_library(monkeypatch, tmp_pat
 
 
 @pytest.mark.asyncio
+async def test_research_timeout_overrides_the_budget_time_limit(monkeypatch, tmp_path):
+    captured = {}
+
+    async def fake_search(query, **kwargs):
+        captured.update(kwargs)
+        return {"ok": True}
+
+    monkeypatch.setattr(service.jev_search, "search", fake_search)
+
+    await service.research("q", budget="quick", evidence_dir=str(tmp_path), timeout_seconds=120)
+    assert captured["timeout_seconds"] == 120
+
+    await service.research("q", budget="quick", evidence_dir=str(tmp_path))
+    assert captured["timeout_seconds"] == min(90, service.config.search_timeout)
+
+    invalid = await service.research("q", budget="quick", evidence_dir=str(tmp_path), timeout_seconds=-1)
+    assert invalid["ok"] is False
+    assert invalid["error_type"] == "parameter_error"
+
+
+@pytest.mark.asyncio
 async def test_research_keeps_discovery_metadata_for_fetch(monkeypatch, tmp_path):
     monkeypatch.setenv("EXA_API_KEY", "exa-test")
     monkeypatch.setenv("JINA_API_KEY", "jina-test")
@@ -739,20 +760,12 @@ def test_provider_descriptions_cover_each_declared_operation_in_both_languages()
             assert all(text.strip() for text in translations.values()), provider
 
 
-
-
-
-
 def test_research_router_favors_jina_for_known_url_pdf_and_firecrawl_for_dynamic(monkeypatch):
     _configure_research_minimum(monkeypatch)
     monkeypatch.setenv("FIRECRAWL_API_KEY", "firecrawl-secret")
 
     assert service._research_fetch_order("summarize https://arxiv.org/pdf/2401.00001.pdf")[0] == "jina"
     assert service._research_fetch_order("抓取这个 dynamic javascript cloudflare 页面", "https://example.com/app")[0] == "firecrawl"
-
-
-
-
 
 
 def test_research_fallback_detection_is_same_capability_only():
@@ -3731,8 +3744,6 @@ def test_invalid_provider_cooldown_env_is_reported_not_raised(monkeypatch, tmp_p
 
     assert any("SMART_SEARCH_PROVIDER_COOLDOWN_SECONDS" in error for error in info["config_parameter_errors"])
     assert info["config_status"].startswith("config_error")
-
-
 
 
 @pytest.mark.asyncio

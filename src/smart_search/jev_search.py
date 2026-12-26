@@ -588,7 +588,7 @@ async def search(
             return failed("config_error", "TYPESAFE_API_KEY is not configured and fallback is off")
         if research_plan is not None:
             level = research_plan["intent_signals"]["breadth_depth_budget"]
-            rounds, channels, results = {"quick": (2, 1, 3), "standard": (3, 2, 5), "deep": (10, 10, 20)}[level]
+            rounds, channels, results = {"quick": (3, 1, 5), "standard": (3, 2, 5), "deep": (10, 10, 20)}[level]
             settings = replace(settings, max_rounds=min(settings.max_rounds, rounds),
                                 max_channels=min(settings.max_channels, channels),
                                 results_per_channel=min(settings.results_per_channel, results))

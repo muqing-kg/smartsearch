@@ -98,8 +98,8 @@ async def test_retry_with_an_untried_reader_does_not_repeat_an_earlier_reader(mo
     monkeypatch.setattr(service, "call_firecrawl_scrape", firecrawl)
     result = await service.research("只读取 " + URL + " https://e.org/other", budget="quick", evidence_dir=str(tmp_path))
     rounds = result["routing_decision"]["rounds"]
-    assert [[(c["provider"], c["url"]) for c in r["selected_channels"]] for r in rounds] == [[("tavily", URL)], [("firecrawl", URL)]]
-    assert calls == [("tavily", URL), ("firecrawl", URL)]
+    assert [[(c["provider"], c["url"]) for c in r["selected_channels"]] for r in rounds] == [[("tavily", URL)], [("firecrawl", URL)], [("tavily", "https://e.org/other")]]
+    assert calls == [("tavily", URL), ("firecrawl", URL), ("tavily", "https://e.org/other")]
 
 
 # A restriction binds to the URLs it names; a kind of source does not.

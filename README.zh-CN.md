@@ -4,10 +4,10 @@
 
 简体中文 | [English](README.md)
 
-Smart Search 是一个 DSH 插件与配套的 Python 引擎：服务商由你挑，Key 由你填；每个问题走哪个渠道，由 Jev 判断。
+Smart Search 是一个 DeepSeek Harness（DSH）插件，把联网搜索、读取网页和在线研究作为工具交给模型。插件自带已经打包好的 Python 引擎，DSH 是它唯一的受支持入口。
 
-- **DSH 插件**（`packages/smart-search-dsh`，包名 `@muqing-kg/smart-search-dsh`）把搜索、读取网页、在线研究和路由直接接到 DSH 的工具里，内置打包好的运行环境。
-- **Python 引擎与 CLI**（`src/smart_search`）提供全部检索、抓取、研究与配置能力，可用 uv 从源码安装。
+- **DSH 插件**（`packages/smart-search-dsh`，包名 `@muqing-kg/smart-search-dsh`）把工具和 Smart Search 设置页接入 DSH，内置 Windows x64 运行环境。
+- **Python 引擎**（`src/smart_search`）是冻结进运行时的核心：检索、抓取、研究、路由和配置。
 
 ## 能力
 
@@ -20,38 +20,35 @@ Smart Search 是一个 DSH 插件与配套的 Python 引擎：服务商由你挑
 | 垂直检索（实验性） | AnySearch、SciVerse | 特定领域与学术检索；SciVerse 只在明确指定时调用 |
 | 意图路由（可选） | Jev（TypeSafe） | 给候选渠道打分并选路 |
 
-每类能力任选一家即可，Key 用 `smart-search config set` 写入或导入配置文件。
+每类能力任选一家即可。服务商的 Key 和选项都在 DSH 的 Smart Search 设置页里填。
 
 ## 快速开始
 
-**在 DSH 里**：安装插件包 `@muqing-kg/smart-search-dsh`，配置服务商 Key，直接用自然语言让 AI 搜索、读网页或做在线研究。
+1. 在 DSH 里安装插件包 `@muqing-kg/smart-search-dsh`，插件自带运行环境，不需要另外安装。
+2. 打开 DSH 里的 Smart Search 设置页，填你要用的服务商 Key；至少配好一个可用的检索渠道就能开始。
+3. 直接用自然语言让模型搜索、读网页或做在线研究。
 
-**用终端 CLI**：
+设置页会显示当前生效的配置、服务商健康状态，每个服务商都有「测试」按钮。配置默认存在 `~/.dsh/smart-search`。
 
-```sh
-uv tool install git+https://github.com/muqing-kg/smartsearch.git
-smart-search setup          # 终端向导；也可以用 smart-search ui 打开本地配置页
-smart-search doctor --format json
-```
+## 工具
 
-## 常用命令
+模型拿到的工具覆盖搜索、读网页、路由、规划与诊断，完整列表见 [插件说明](packages/smart-search-dsh/README.md#tools)。常用的几个：
 
-| 命令 | 作用 |
+| 工具 | 作用 |
 | --- | --- |
-| `smart-search search "问题" --format markdown` | 普通搜索：选一个渠道，返回结果和来源 |
-| `smart-search fetch "https://…" --format markdown` | 把网页读成干净正文 |
-| `smart-search research "问题" --budget standard` | 在线研究：多轮检索、读正文、判断证据 |
-| `smart-search deep "问题" --budget standard` | 只生成研究计划，不联网、不花钱 |
-| `smart-search route "问题"` | 在本地预览选路，不调用服务商；加 `--remote` 才调用 Jev（可能计费） |
-| `smart-search doctor --format json` | 逐个探测已配置的服务商，会发真实请求 |
-| `smart-search setup` / `smart-search ui` | 终端向导 / 临时的本地配置页 |
-| `smart-search skills status` / `skills update` | 检查、同步已安装的 Skills |
+| `smart_search_search` | 普通搜索：选一个渠道，返回结果和来源 |
+| `smart_search_fetch` | 把网页读成干净正文 |
+| `smart_search_research` | 在线研究：多轮检索、读正文、判断证据 |
+| `smart_search_deep` | 只生成研究计划，不联网、不花钱 |
+| `smart_search_route` | 在本地预览选路，不调用服务商；远程模式才调用 Jev（可能计费） |
+| `smart_search_map` | 探测文档站或域名的结构 |
+| `smart_search_doctor` | 逐个探测已配置的服务商，会发真实请求 |
 
-全部命令见 [完整命令参考](docs/guide/zh-CN/cli-reference.md)。
+Exa、智谱、Context7、AnySearch 和 SciVerse 的专用工具见插件说明。
 
 ## 工作原理
 
-默认的意图路由是 **Jev 语义路由**（`SMART_SEARCH_INTENT_ROUTER=jev`），判断由 TypeSafe 的 Jev 模型完成：
+默认的意图路由是 **Jev 语义路由**，判断由 TypeSafe 的 Jev 模型完成：
 
 ```mermaid
 flowchart LR
@@ -69,14 +66,8 @@ flowchart LR
 - **程序列候选，Jev 只做选择。** 候选包括服务商、操作、能力和实际的查询词或网址，以及你的偏好顺序；不包含任何渠道密钥。
 - **search 只选一次路。** 选一个合适的渠道，返回结果与来源；不做充分性评估、补搜、过滤或汇总。
 - **research 按证据缺口继续。** 每轮由 Jev 挑互补的动作并发执行，读取发现的网页；只有实际读过的正文会进入引用。
-- **没有 Jev 也能用。** 没填 TypeSafe Key 或得不到有效判断时，默认（`--fallback auto`）按本地能力规则选路并标记降级；`--fallback off` 则直接报错。显式的 `local` 模式从不调用 Jev。
-- **预算有上限。** 在线研究的 quick / standard / deep 上限分别是 2 / 3 / 10 轮、每轮 1 / 2 / 10 个渠道，同时受 Jev 设置约束（默认最多 3 轮、每轮 3 个渠道）；证据够了会提前停止。
-
-完整说明、配置项和输出字段见 [Jev 多渠道路由](docs/jev-routing.md)。
-
-## 支持的 AI 工具
-
-Skills 可以装进 17 个目标：Codex、Claude Code、Cursor、OpenCode、GitHub Copilot、Gemini CLI、Cline、Roo Code、Kiro、Qoder、CodeBuddy、Factory Droid、Pi Agent、Kilo CLI、Antigravity、Windsurf、Hermes Agent。
+- **没有 Jev 也能用。** 没填 TypeSafe Key 或得不到有效判断时，按本地能力规则选路并标记降级；显式的 `local` 模式从不调用 Jev。
+- **预算有上限。** 在线研究的 quick / standard / deep 上限分别是 3 / 3 / 10 轮、每轮 1 / 2 / 10 个渠道，同时受 Jev 设置约束（默认最多 3 轮、每轮 3 个渠道）；证据够了会提前停止。
 
 ## 常见问题
 
@@ -90,14 +81,14 @@ Skills 可以装进 17 个目标：Codex、Claude Code、Cursor、OpenCode、Git
 <details>
 <summary><strong>不填 TypeSafe Key 能用吗？</strong></summary>
 
-能。Jev 是可选的。没有 Key 时，默认按本地能力规则选路，结果里会标记为降级。
+能。Jev 是可选的。没有 Key 时，按本地能力规则选路，结果里会标记为降级。
 
 </details>
 
 <details>
 <summary><strong>会花钱吗？</strong></summary>
 
-Smart Search 本身免费开源。服务商测试、搜索、`doctor` 和 `route --remote` 会调用你配置的服务，可能消耗对应额度。`route`（不加 `--remote`）和 `deep` 不会发起付费请求。
+Smart Search 本身免费开源。服务商测试、搜索、`doctor` 和远程 `route` 会调用你配置的服务，可能消耗对应额度。本地 `route` 和 `deep` 不会发起付费请求。
 
 </details>
 
@@ -112,13 +103,7 @@ Smart Search 本身免费开源。服务商测试、搜索、`doctor` 和 `route
 
 | 主题 | 链接 |
 | --- | --- |
-| 使用手册 | [docs/guide/README.md](docs/guide/README.md) |
-| CLI 使用指南 | [docs/guide/zh-CN/cli.md](docs/guide/zh-CN/cli.md) |
-| 服务商与配置 | [docs/guide/zh-CN/configuration.md](docs/guide/zh-CN/configuration.md) |
-| 搜索、研究与证据 | [docs/guide/zh-CN/research.md](docs/guide/zh-CN/research.md) |
-| Jev 多渠道路由 | [docs/jev-routing.md](docs/jev-routing.md) |
-| 排障 | [docs/guide/zh-CN/troubleshooting.md](docs/guide/zh-CN/troubleshooting.md) |
-| 开发与发布 | [docs/guide/zh-CN/development.md](docs/guide/zh-CN/development.md) |
+| 插件说明：安装、工具、管理页、验证 | [packages/smart-search-dsh/README.md](packages/smart-search-dsh/README.md) |
 
 ## 致谢
 

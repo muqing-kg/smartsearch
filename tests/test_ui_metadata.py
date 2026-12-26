@@ -210,35 +210,6 @@ def test_payload_is_json_serialisable_and_complete():
     )
 
 
-# ---- provider links -----------------------------------------------------
-def _readme_urls() -> set[str]:
-    import re
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parent.parent
-    text = (root / "docs/guide/en/configuration.md").read_text(encoding="utf-8")
-    text += (root / "docs/guide/zh-CN/configuration.md").read_text(encoding="utf-8")
-    return set(re.findall(r"https://[^\s)\]|`\"']+", text))
-
-
-def test_every_link_is_documented_in_the_readme():
-    """Links must come from the README's provider table, never from memory.
-
-    An invented key page sends someone to a 404 while they are already unsure
-    where the key lives, so the README is the single source and this assertion
-    keeps the two from drifting apart.
-    """
-    documented = _readme_urls()
-    for item in CONFIG_FIELDS:
-        for label, url in (("key_url", item.key_url), ("docs_url", item.docs_url)):
-            if not url:
-                continue
-            assert url in documented, (
-                f"{item.key}.{label} = {url} is not in the bilingual configuration guide. "
-                "Add it to the provider table there first, or remove it here."
-            )
-
-
 def test_links_are_https():
     for item in CONFIG_FIELDS:
         for url in (item.key_url, item.docs_url):

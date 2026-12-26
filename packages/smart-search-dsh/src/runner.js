@@ -208,7 +208,7 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
   if (positionalArgs.length) {
     cliArgs.push(...positionalArgs)
   }
-  if (command === 'search' && !extraArgs.includes('--timeout')) {
+  if ((command === 'search' || command === 'research') && !extraArgs.includes('--timeout')) {
     cliArgs.push('--timeout', formatSearchTimeout(config.timeoutMs))
   }
   if (command === 'research') {

@@ -9,7 +9,6 @@ import pytest
 from smart_search import cli, i18n, service
 from smart_search.config import config
 from smart_search.desktop_backend import Backend
-from smart_search.desktop_environment import Environment
 from smart_search.provider_errors import sanitize_provider_error_message
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +71,7 @@ def test_broken_preferences_warn_and_fall_back(tmp_path, saved):
 
 
 @pytest.mark.parametrize("language,label", [("zh", "用法"), ("en", "usage")])
-@pytest.mark.parametrize("arguments", [["--help"], ["config", "list", "--help"], ["skills", "status", "--help"]])
+@pytest.mark.parametrize("arguments", [["--help"], ["config", "list", "--help"], ["search", "--help"]])
 def test_help_is_localized_at_all_parser_levels(language, label, arguments, capsys):
     for args in (["--lang", language, *arguments], [*arguments, "--lang", language]):
         with pytest.raises(SystemExit) as result:
@@ -116,39 +115,6 @@ async def test_local_provider_errors_translate_but_machine_contract_does_not():
     assert outputs[0]["error"] != outputs[1]["error"]
     assert outputs[0]["error_type"] == outputs[1]["error_type"] == "config_error"
     assert "EXA_API_KEY" in outputs[0]["error"] and "EXA_API_KEY" in outputs[1]["error"]
-
-
-@pytest.mark.asyncio
-async def test_backend_switch_retains_work_and_rerenders_async_status(monkeypatch, tmp_path):
-    emitted = []
-    backend = Backend(emitted.append)
-    backend.initialized = True
-    backend.directory = str(tmp_path)
-    run = {"status": "running", "query": "Task cancelled."}
-    backend.runs["synthetic"] = run
-    with i18n.use_language("zh"):
-        message = i18n.tr("正在检测本机运行环境…")
-    monkeypatch.setattr(backend, "state", lambda: {"language": backend.language, "runs": backend.runs, "message": message})
-    before = dict(config.get_saved_config())
-    result = await backend.handle("language.set", {"lang": "en"})
-    assert result["language"] == "en" and backend.runs["synthetic"] is run
-    assert result["runs"]["synthetic"] == run
-    backend.event("environment", {"message": message})
-    assert emitted[-1]["data"]["message"] == i18n.translate(message.source, "en")
-    assert config.get_saved_config() == before
-    backend.environment.state["busy"] = True
-    with pytest.raises(ValueError):
-        await backend.handle("language.set", {"lang": "zh"})
-    assert backend.language == "en"
-
-
-def test_integration_files_do_not_depend_on_app_language(tmp_path):
-    environment = Environment(lambda *_: None, directory=tmp_path / "tools", home=tmp_path / "home")
-    values = []
-    for language in ("zh", "en"):
-        with i18n.use_language(language):
-            values.append(environment.skill_files({"ready": True, "path": str(tmp_path / "node")}, {"package_root": str(tmp_path / "npm")}, str(tmp_path / "配置")))
-    assert values[0] == values[1]
 
 
 def test_catalog_coverage_placeholders_and_packaged_resource_parity():

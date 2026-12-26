@@ -4,10 +4,10 @@
 
 [简体中文](README.zh-CN.md) | English
 
-Smart Search is a DSH plugin together with a Python engine: you pick the providers and bring the keys, and Jev decides which channel each question should go to.
+Smart Search is a DeepSeek Harness (DSH) plugin that gives the model web search, page reading and live research tools. The plugin carries its own bundled Python engine, and DSH is its only supported entry point.
 
-- **DSH plugin** (`packages/smart-search-dsh`, package `@muqing-kg/smart-search-dsh`) connects search, page reading, live research and routing directly to DSH tools, with a bundled runtime.
-- **Python engine and CLI** (`src/smart_search`) provides all retrieval, fetching, research and configuration capabilities; it can be installed from source with uv.
+- **DSH plugin** (`packages/smart-search-dsh`, package `@muqing-kg/smart-search-dsh`) connects the tools and the Smart Search settings page to DSH, with a bundled Windows x64 runtime.
+- **Python engine** (`src/smart_search`) is the core frozen into that runtime: retrieval, fetching, research, routing and configuration.
 
 ## Capabilities and providers
 
@@ -20,38 +20,35 @@ Smart Search is a DSH plugin together with a Python engine: you pick the provide
 | Vertical retrieval (experimental) | AnySearch, SciVerse | Domain and academic retrieval; SciVerse runs only when named explicitly |
 | Intent routing (optional) | Jev (TypeSafe) | Scores candidate channels and routes |
 
-One provider per capability is enough. Save keys with `smart-search config set` or through a configuration file.
+One provider per capability is enough. Provider keys and options are saved on the Smart Search settings page in DSH.
 
 ## Quick start
 
-**In DSH:** install the plugin package `@muqing-kg/smart-search-dsh`, configure provider keys, then ask in natural language to search, read pages or research.
+1. Install the plugin package `@muqing-kg/smart-search-dsh` in DSH; the plugin carries its own runtime and needs no separate installation.
+2. Open the Smart Search settings page in DSH and fill in the provider keys you want to use. One working retrieval channel is enough to start.
+3. Ask the model to search, read a page, or research a question in natural language.
 
-**With the terminal CLI:**
+The settings page shows the effective configuration, provider health, and a test button for each provider. Configuration is stored under `~/.dsh/smart-search` by default.
 
-```sh
-uv tool install git+https://github.com/muqing-kg/smartsearch.git
-smart-search setup          # terminal wizard; smart-search ui opens a local configuration page instead
-smart-search doctor --format json
-```
+## Tools
 
-## Common commands
+The model receives one tool per search, page-reading, routing, planning and diagnostic action; the full list is in the [plugin guide](packages/smart-search-dsh/README.md#tools). Common ones:
 
-| Command | What it does |
+| Tool | What it does |
 | --- | --- |
-| `smart-search search "question" --format markdown` | Ordinary search: one channel, results and sources |
-| `smart-search fetch "https://…" --format markdown` | Reads a page as clean text |
-| `smart-search research "question" --budget standard` | Live research: rounds of retrieval and reading, with evidence judgments |
-| `smart-search deep "question" --budget standard` | Writes a research plan only; no network, no cost |
-| `smart-search route "question"` | Previews routing locally without calling providers; `--remote` calls Jev (may be billed) |
-| `smart-search doctor --format json` | Probes every configured provider with real requests |
-| `smart-search setup` / `smart-search ui` | Terminal wizard / temporary local configuration page |
-| `smart-search skills status` / `skills update` | Checks or syncs installed Skills |
+| `smart_search_search` | Ordinary search: one channel, results and sources |
+| `smart_search_fetch` | Reads a known URL as clean text |
+| `smart_search_research` | Live research: rounds of retrieval and reading, with evidence judgments |
+| `smart_search_deep` | Writes a research plan only; no network, no cost |
+| `smart_search_route` | Previews routing locally without calling providers; the remote mode calls Jev (may be billed) |
+| `smart_search_map` | Documentation site or domain structure discovery |
+| `smart_search_doctor` | Probes every configured provider with real requests |
 
-All commands: [Complete command reference](docs/guide/en/cli-reference.md).
+Provider-specific tools for Exa, Zhipu, Context7, AnySearch and SciVerse are listed in the plugin guide.
 
 ## How it works
 
-The default intent router is **Jev semantic routing** (`SMART_SEARCH_INTENT_ROUTER=jev`); the judgments come from TypeSafe's Jev model:
+The default intent router is **Jev semantic routing**; the judgments come from TypeSafe's Jev model:
 
 ```mermaid
 flowchart LR
@@ -69,14 +66,8 @@ flowchart LR
 - **The program lists the candidates; Jev only chooses.** Each candidate carries its provider, operation, capability, the actual query or URL, and your preference order, never a channel key.
 - **search routes once.** It picks one suitable channel and returns results and sources, without sufficiency assessment, follow-up searches, filtering or synthesis.
 - **research follows the evidence gaps.** Each round Jev picks complementary actions that run concurrently; only fetched or read text enters the citations.
-- **It still works without Jev.** Without a TypeSafe key, or without a valid judgment, the default `--fallback auto` routes by local capability rules and marks the result as degraded; `--fallback off` fails instead. Explicit `local` mode never calls Jev.
-- **Budgets are bounded.** Live research at quick / standard / deep allows at most 2 / 3 / 10 rounds and 1 / 2 / 10 channels per round, further limited by your Jev settings (3 rounds and 3 channels by default), and stops early once the evidence is enough.
-
-The full description, settings and output fields are in [Jev multi-channel routing](docs/jev-routing.md) (Chinese).
-
-## Supported AI tools
-
-Skills can be installed for 17 targets: Codex, Claude Code, Cursor, OpenCode, GitHub Copilot, Gemini CLI, Cline, Roo Code, Kiro, Qoder, CodeBuddy, Factory Droid, Pi Agent, Kilo CLI, Antigravity, Windsurf and Hermes Agent.
+- **It still works without Jev.** Without a TypeSafe key, or without a valid judgment, local capability rules route the request and the result is marked as degraded. Explicit `local` mode never calls Jev.
+- **Budgets are bounded.** Live research at quick / standard / deep allows at most 3 / 3 / 10 rounds and 1 / 2 / 10 channels per round, further limited by your Jev settings (3 rounds and 3 channels by default), and stops early once the evidence is enough.
 
 ## FAQ
 
@@ -97,7 +88,7 @@ Yes. Jev is optional. Without a key, channels are chosen by local capability rul
 <details>
 <summary><strong>Does it cost money?</strong></summary>
 
-Smart Search itself is free and open source. Provider tests, searches, `doctor` and `route --remote` call the services you configured and may use their quota. `route` without `--remote` and `deep` never make paid requests.
+Smart Search itself is free and open source. Provider tests, searches, `doctor` and remote `route` call the services you configured and may use their quota. Local `route` and `deep` never make paid requests.
 
 </details>
 
@@ -112,13 +103,7 @@ Smart Search itself is free and open source. Provider tests, searches, `doctor` 
 
 | Topic | Link |
 | --- | --- |
-| Guide home | [docs/guide/README.md](docs/guide/README.md) |
-| CLI guide | [docs/guide/en/cli.md](docs/guide/en/cli.md) |
-| Providers and configuration | [docs/guide/en/configuration.md](docs/guide/en/configuration.md) |
-| Search, research and evidence | [docs/guide/en/research.md](docs/guide/en/research.md) |
-| Jev multi-channel routing | [docs/jev-routing.md](docs/jev-routing.md) |
-| Troubleshooting | [docs/guide/en/troubleshooting.md](docs/guide/en/troubleshooting.md) |
-| Development and releases | [docs/guide/en/development.md](docs/guide/en/development.md) |
+| Plugin guide: install, tools, management page, verification | [packages/smart-search-dsh/README.md](packages/smart-search-dsh/README.md) |
 
 ## Acknowledgements
 

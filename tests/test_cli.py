@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from smart_search import cli
-from smart_search import skill_installer
 
 
 @pytest.fixture(autouse=True)
@@ -22,12 +21,10 @@ def test_markdown_outputs_preserve_long_identifiers_and_escape_pipes():
         ("config", {"ok": True, "values": values}),
         ("setup", {"ok": True, "saved": values}),
         ("doctor", {"ok": True, **values, "config_sources": {key: "config_file" for key in values}}),
-        ("skills", {"ok": True, "targets": [{"target": "codex", "path": long_path, "legacy_locations": [{"path": long_path}]}]}),
     ):
         output = cli._render(command, data, "markdown")
         assert long_path in output, command
-        if command != "skills":
-            assert long_url.replace("|", r"\|") in output, command
+        assert long_url.replace("|", r"\|") in output, command
     description = "explanation " * 40
     output = cli._render("exa-search", {"ok": True, "results": [{"url": long_url, "description": description}]}, "markdown")
     assert long_url.replace("|", r"\|") in output
@@ -114,9 +111,6 @@ def test_each_subcommand_help_exits_successfully(capsys):
         ["doctor", "--help"],
         ["diagnose", "--help"],
         ["diagnose", "openai-compatible", "--help"],
-        ["skills", "--help"],
-        ["skills", "status", "--help"],
-        ["skills", "update", "--help"],
         ["setup", "--help"],
         ["config", "--help"],
         ["config", "path", "--help"],
@@ -183,7 +177,6 @@ def test_command_aliases_parse_to_canonical_commands():
         (["sm"], "smoke"),
         (["d"], "doctor"),
         (["diag", "openai-compatible"], "diagnose"),
-        (["skill", "status"], "skills"),
         (["init", "--non-interactive"], "setup"),
         (["cfg", "ls"], "config"),
         (["mdl", "cur"], "model"),
@@ -212,13 +205,6 @@ def test_command_aliases_parse_to_canonical_commands():
     ]
     for argv, model_command in model_cases:
         assert parser.parse_args(argv).model_command == model_command
-
-    skills_cases = [
-        (["skills", "st"], "status"),
-        (["skills", "up"], "update"),
-    ]
-    for argv, skills_command in skills_cases:
-        assert parser.parse_args(argv).skills_command == skills_command
 
     providers_cases = [
         (["providers", "st"], "status"),
@@ -707,8 +693,11 @@ def test_deep_alias_and_markdown_output(monkeypatch, capsys):
 def test_research_command_uses_service_and_outputs_json(monkeypatch, capsys, tmp_path):
     captured = {}
 
-    async def fake_research(query, budget="deep", evidence_dir="", fallback="auto", stream=None):
-        captured.update({"query": query, "budget": budget, "evidence_dir": evidence_dir, "fallback": fallback, "stream": stream})
+    async def fake_research(query, budget="deep", evidence_dir="", fallback="auto", stream=None, timeout_seconds=None):
+        captured.update({
+            "query": query, "budget": budget, "evidence_dir": evidence_dir, "fallback": fallback,
+            "stream": stream, "timeout_seconds": timeout_seconds,
+        })
         return {
             "ok": True,
             "mode": "deep_research_execution",
@@ -737,19 +726,24 @@ def test_research_command_uses_service_and_outputs_json(monkeypatch, capsys, tmp
         str(tmp_path),
         "--fallback",
         "off",
+        "--timeout",
+        "120",
         "--format",
         "json",
     ])
 
     assert code == cli.EXIT_OK
     data = json.loads(capsys.readouterr().out)
-    assert captured == {"query": "React docs", "budget": "standard", "evidence_dir": str(tmp_path), "fallback": "off", "stream": None}
+    assert captured == {
+        "query": "React docs", "budget": "standard", "evidence_dir": str(tmp_path), "fallback": "off",
+        "stream": None, "timeout_seconds": 120.0,
+    }
     assert data["query_mode"] == "research"
     assert data["final_answer"] == "Evidence answer"
 
 
 def test_research_markdown_and_content_output(monkeypatch, capsys):
-    async def fake_research(query, budget="deep", evidence_dir="", fallback="auto", stream=None):
+    async def fake_research(query, budget="deep", evidence_dir="", fallback="auto", stream=None, timeout_seconds=None):
         return {
             "ok": True,
             "question": query,
@@ -901,7 +895,6 @@ def test_setup_rejects_invalid_search_timeout_before_saving_other_values(monkeyp
         [
             "setup",
             "--non-interactive",
-            "--skip-skills",
             "--search-timeout",
             "0",
             "--xai-api-key",
@@ -930,7 +923,6 @@ def test_setup_rejects_invalid_openai_compatible_api_mode_before_saving(monkeypa
         [
             "setup",
             "--non-interactive",
-            "--skip-skills",
             "--openai-compatible-api-mode",
             "legacy-completions",
             "--xai-api-key",
@@ -961,7 +953,6 @@ def test_setup_rejects_openai_compatible_reasoning_without_responses_before_savi
         [
             "setup",
             "--non-interactive",
-            "--skip-skills",
             "--openai-compatible-api-key",
             "sk-test",
             "--openai-compatible-api-mode",
@@ -992,7 +983,7 @@ def test_setup_rejects_openai_compatible_tools_without_responses_before_saving(m
     monkeypatch.setattr(cli.service, "config_set", fake_config_set)
     monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
 
-    code = cli.main(["setup", "--non-interactive", "--skip-skills", "--openai-compatible-api-key", "sk-test",
+    code = cli.main(["setup", "--non-interactive", "--openai-compatible-api-key", "sk-test",
                      *mode_args, "--openai-compatible-tools", "web_search"])
     data = json.loads(capsys.readouterr().out)
 
@@ -1017,7 +1008,7 @@ def test_setup_checks_required_web_search_against_tools_before_saving(monkeypatc
     monkeypatch.setattr(cli.service, "config_set", fake_config_set)
     monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
 
-    code = cli.main(["setup", "--non-interactive", "--skip-skills", "--format", "json", "--openai-compatible-api-key", "sk-test",
+    code = cli.main(["setup", "--non-interactive", "--format", "json", "--openai-compatible-api-key", "sk-test",
                      *extra_args, "--openai-compatible-require-web-search", "true"])
     data = json.loads(capsys.readouterr().out)
 
@@ -1654,7 +1645,6 @@ def test_all_formatted_commands_have_non_json_markdown(monkeypatch):
         ("smoke", ["smoke", "--format", "markdown"]),
         ("doctor", ["doctor", "--format", "markdown"]),
         ("diagnose", ["diagnose", "openai-compatible", "--format", "markdown"]),
-        ("skills-status", ["skills", "status", "--targets", "codex", "--format", "markdown"]),
         ("config-path", ["config", "path", "--format", "markdown"]),
         ("config-list", ["config", "list", "--format", "markdown"]),
         ("config-set", ["config", "set", "XAI_MODEL", "grok", "--format", "markdown"]),
@@ -1685,7 +1675,6 @@ def test_all_formatted_commands_have_non_json_markdown(monkeypatch):
             "smoke": {"ok": True, "mode": "mock", "failed_cases": [], "cases": [{"name": "case", "ok": True}]},
             "doctor": {"ok": True, "config_status": "ok", "minimum_profile_ok": True},
             "diagnose": {"ok": True, "provider": "openai-compatible", "summary": "ok", "recommendation": "none"},
-            "skills": {"ok": True, "targets": [{"target": "codex", "status": "up_to_date"}], "status_counts": {"up_to_date": 1}},
             "config": {"ok": True, "config_file": "C:/tmp/config.json", "values": {"XAI_MODEL": "grok"}},
             "model": {"ok": True, "xai_model": "grok"},
         }[command]
@@ -1701,7 +1690,6 @@ def test_non_content_commands_have_non_empty_content_fallback():
         "smoke": {"ok": True, "mode": "mock", "cases": [], "failed_cases": []},
         "config": {"ok": True, "config_file": "C:/tmp/config.json"},
         "model": {"ok": True, "xai_model": "grok"},
-        "skills": {"ok": True, "targets": [{"target": "codex", "status": "up_to_date"}], "status_counts": {"up_to_date": 1}},
         "exa-search": {"ok": True, "results": [{"title": "Example", "url": "https://example.com"}]},
         "anysearch-search": {"ok": True, "provider": "anysearch", "results": [{"title": "AnySearch", "url": ""}]},
         "sciverse-search": {"ok": True, "provider": "sciverse", "results": [{"title": "Sciverse Paper", "url": ""}]},
@@ -1711,67 +1699,6 @@ def test_non_content_commands_have_non_empty_content_fallback():
         rendered = cli._render(command, data, "content")
         assert rendered.strip(), command
         assert not rendered.lstrip().startswith("{"), command
-
-
-def test_skills_status_reports_missing_and_update_writes_opencode_config_target(tmp_path, capsys):
-    status_code = cli.main(["skills", "status", "--targets", "opencode", "--skills-root", str(tmp_path), "--format", "json"])
-    status = json.loads(capsys.readouterr().out)
-
-    assert status_code == cli.EXIT_OK
-    assert status["selected"] == ["opencode"]
-    assert status["targets"][0]["status"] == "missing"
-    assert status["targets"][0]["hash_match"] is False
-    assert status["targets"][0].get("legacy_locations", []) == []
-
-    update_code = cli.main(["skills", "update", "--targets", "opencode", "--skills-root", str(tmp_path), "--format", "json"])
-    update = json.loads(capsys.readouterr().out)
-
-    assert update_code == cli.EXIT_OK
-    assert update["installed_count"] == 1
-    assert (tmp_path / ".config" / "opencode" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert not (tmp_path / ".opencode" / "skills" / "smart-search-cli").exists()
-
-    status_code = cli.main(["skills", "status", "--targets", "opencode", "--skills-root", str(tmp_path), "--format", "json"])
-    status = json.loads(capsys.readouterr().out)
-
-    assert status_code == cli.EXIT_OK
-    assert status["targets"][0]["status"] == "up_to_date"
-    assert status["targets"][0]["hash_match"] is True
-
-
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["skills", "status", "--help"],
-        ["skills", "update", "--help"],
-        ["setup", "--help"],
-    ],
-)
-def test_skills_root_help_describes_a_synthetic_home_override(argv, capsys):
-    with pytest.raises(SystemExit) as exc_info:
-        cli.main(argv)
-
-    assert exc_info.value.code == 0
-    assert "synthetic home-directory override" in capsys.readouterr().out
-
-
-def test_skills_update_all_selects_every_target(tmp_path, capsys):
-    code = cli.main(["skills", "update", "--all", "--skills-root", str(tmp_path), "--format", "json"])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_OK
-    assert data["installed_count"] == len(skill_installer.SKILL_TARGETS)
-    assert set(data["selected"]) == {target.target_id for target in skill_installer.SKILL_TARGETS}
-
-
-def test_skills_unknown_target_returns_parameter_error(tmp_path, capsys):
-    code = cli.main(["skills", "status", "--targets", "unknown", "--skills-root", str(tmp_path), "--format", "json"])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_PARAMETER_ERROR
-    assert data["error_type"] == "parameter_error"
-    assert "Unknown skill target" in data["error"]
-    assert not (tmp_path / ".agents" / "skills" / "smart-search-cli").exists()
 
 
 def test_setup_non_interactive_saves_values(monkeypatch, capsys):
@@ -2214,122 +2141,6 @@ def test_setup_non_interactive_rejects_legacy_flags(capsys):
         capsys.readouterr()
 
 
-def test_setup_non_interactive_installs_selected_skills_under_user_root_override(monkeypatch, tmp_path, capsys):
-    saved = {}
-
-    monkeypatch.setattr(cli.service, "config_set", lambda key, value: {"ok": True, "key": key, "value": "***"})
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-
-    code = cli.main([
-        "setup",
-        "--non-interactive",
-        "--install-skills",
-        "codex,claude,cursor,opencode",
-        "--skills-root",
-        str(tmp_path),
-    ])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_OK
-    assert saved == {}
-    assert data["skills"]["installed_count"] == 4
-    assert (tmp_path / ".agents" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert (tmp_path / ".claude" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert (tmp_path / ".cursor" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert (tmp_path / ".config" / "opencode" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert not (tmp_path / ".opencode" / "skills" / "smart-search-cli").exists()
-
-
-def test_setup_non_interactive_installs_skill_under_home_by_default(monkeypatch, tmp_path, capsys):
-    fake_home = tmp_path / "home"
-
-    monkeypatch.setattr(cli.service, "config_set", lambda key, value: {"ok": True, "key": key, "value": "***"})
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-    monkeypatch.setattr(skill_installer.Path, "home", lambda: fake_home)
-
-    code = cli.main([
-        "setup",
-        "--non-interactive",
-        "--install-skills",
-        "codex,hermes-agent",
-    ])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_OK
-    assert data["skills"]["installed_count"] == 2
-    assert {item["target"] for item in data["skills"]["installed"]} == {"codex", "hermes"}
-    assert (fake_home / ".agents" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert (fake_home / ".hermes" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert not (tmp_path / "project" / ".agents" / "skills" / "smart-search-cli").exists()
-    assert not (tmp_path / "project" / ".hermes" / "skills" / "smart-search-cli").exists()
-
-
-def test_setup_skip_skills_writes_no_skill_files(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(cli.service, "config_set", lambda key, value: {"ok": True, "key": key, "value": "***"})
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-
-    code = cli.main([
-        "setup",
-        "--non-interactive",
-        "--skip-skills",
-        "--install-skills",
-        "codex",
-        "--skills-root",
-        str(tmp_path),
-    ])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_OK
-    assert "skills" not in data
-    assert not (tmp_path / ".agents" / "skills" / "smart-search-cli").exists()
-
-
-def test_setup_unknown_skill_target_returns_parameter_error(monkeypatch, capsys):
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-
-    code = cli.main(["setup", "--non-interactive", "--install-skills", "unknown"])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_PARAMETER_ERROR
-    assert data["error_type"] == "parameter_error"
-    assert "Unknown skill target" in data["error"]
-
-
-def test_setup_guided_installs_tui_selected_skill_targets(monkeypatch, tmp_path, capsys):
-    saved = {}
-    answers = iter(["n", "n"])
-    checkbox_calls = []
-
-    def fake_checkbox(message, choices):
-        checkbox_calls.append((message, choices))
-        if "AI tools" in message:
-            return ["codex", "cursor"]
-        return []
-
-    monkeypatch.setattr(cli, "_checkbox_with_tui", fake_checkbox)
-    monkeypatch.setattr(cli.service, "config_set", lambda key, value: {"ok": True, "key": key, "value": "***"})
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-    monkeypatch.setattr(cli.service, "config_list", lambda show_secrets=False: {"ok": True, "values": saved.copy()})
-    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
-
-    code = cli.main(["setup", "--lang", "en", "--skills-root", str(tmp_path)])
-    captured = capsys.readouterr()
-    data = json.loads(captured.out)
-
-    assert code == cli.EXIT_OK
-    assert data["skills"]["installed_count"] == 2
-    assert (tmp_path / ".agents" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert (tmp_path / ".cursor" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    skill_choices = next(choices for message, choices in checkbox_calls if "AI tools" in message)
-    skill_choice_names = [choice["name"] for choice in skill_choices]
-    assert "Codex (~/.agents/skills)" in skill_choice_names
-    assert "Cursor (~/.cursor/skills)" in skill_choice_names
-    assert not any("project/" in name for name in skill_choice_names)
-    assert "Install the smart-search-cli skill" in captured.err
-    assert "user-level AI tools" in captured.err
-    assert "Skill install result" in captured.err
-
-
 def test_setup_banner_falls_back_when_pyfiglet_unavailable(monkeypatch, capsys):
     real_import = __import__
 
@@ -2344,183 +2155,7 @@ def test_setup_banner_falls_back_when_pyfiglet_unavailable(monkeypatch, capsys):
     captured = capsys.readouterr()
 
     assert "Smart Search" in captured.err
-    assert "CLI-first multi-source search" in captured.err
-
-
-def test_skill_installer_parse_aliases_and_all(tmp_path):
-    assert skill_installer.parse_skill_targets("claude-code,github-copilot,agentskills,hermes-agent") == [
-        "claude",
-        "copilot",
-        "codex",
-        "hermes",
-    ]
-    assert len(skill_installer.parse_skill_targets("all")) == len(skill_installer.SKILL_TARGETS)
-
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "SKILL.md").write_text("---\nname: smart-search-cli\n---\n", encoding="utf-8")
-    result = skill_installer.install_skill_targets(
-        ["codex"],
-        project_root=tmp_path / "project",
-        source_root=source,
-    )
-
-    assert result["ok"] is True
-    assert result["installed_count"] == 1
-    assert (tmp_path / "project" / ".agents" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-
-
-def test_skill_installer_pi_target_uses_agent_skill_root(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "SKILL.md").write_text("---\nname: smart-search-cli\n---\n", encoding="utf-8")
-
-    result = skill_installer.install_skill_targets(
-        ["pi"],
-        project_root=tmp_path / "project",
-        source_root=source,
-    )
-
-    assert result["ok"] is True
-    assert result["installed_count"] == 1
-    assert Path(result["installed"][0]["path"]).as_posix().endswith(".pi/agent/skills/smart-search-cli")
-    assert (tmp_path / "project" / ".pi" / "agent" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert not (tmp_path / "project" / ".pi" / "skills" / "smart-search-cli").exists()
-
-
-def test_opencode_status_reports_legacy_tree_without_migrating_or_overwriting_extras(tmp_path, capsys):
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "SKILL.md").write_text("new", encoding="utf-8")
-    root = tmp_path / "portable-home"
-    canonical = root / ".config" / "opencode" / "skills" / "smart-search-cli"
-    legacy = root / ".opencode" / "skills" / "smart-search-cli"
-
-    missing = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert missing["status"] == "missing"
-    assert Path(missing["path"]).as_posix().endswith(".config/opencode/skills/smart-search-cli")
-    assert missing.get("legacy_locations", []) == []
-
-    legacy.mkdir(parents=True)
-    (legacy / "SKILL.md").write_text("new", encoding="utf-8")
-    legacy_only = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert legacy_only["status"] == "missing"
-    assert legacy_only["legacy_locations"][0]["status"] == "up_to_date"
-    assert legacy_only["legacy_locations"][0]["managed_hash_match"] is True
-    assert legacy_only["legacy_locations"][0]["hash_match"] is True
-    assert Path(legacy_only["legacy_locations"][0]["path"]).as_posix().endswith(".opencode/skills/smart-search-cli")
-
-    legacy_skill_before_status = (legacy / "SKILL.md").read_bytes()
-    json_status_code = cli.main(["skills", "status", "--targets", "opencode", "--skills-root", str(root), "--format", "json"])
-    json_status = json.loads(capsys.readouterr().out)
-    assert json_status_code == cli.EXIT_OK
-    assert json_status["targets"][0]["status"] == "missing"
-    assert json_status["targets"][0]["legacy_locations"][0]["path"] == str(legacy)
-    assert (legacy / "SKILL.md").read_bytes() == legacy_skill_before_status
-
-    markdown_code = cli.main(["skills", "status", "--targets", "opencode", "--skills-root", str(root), "--format", "markdown"])
-    markdown = capsys.readouterr().out
-    assert markdown_code == cli.EXIT_OK
-    assert "## Legacy Locations" in markdown
-    assert str(legacy) in markdown
-    assert (legacy / "SKILL.md").read_bytes() == legacy_skill_before_status
-
-    canonical.mkdir(parents=True)
-    (canonical / "SKILL.md").write_text("old", encoding="utf-8")
-    stale = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert stale["status"] == "stale"
-    assert stale["stale_files"] == ["SKILL.md"]
-
-    (canonical / "SKILL.md").write_text("new", encoding="utf-8")
-    both = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert both["status"] == "up_to_date"
-    assert both["legacy_locations"][0]["status"] == "up_to_date"
-
-    canonical_extra = canonical / "user-extra.md"
-    canonical_extra.write_bytes(b"keep canonical extra")
-    extra = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert extra["status"] == "extra_files"
-    assert extra["extra_files"] == ["user-extra.md"]
-
-    legacy_extra = legacy / "legacy-extra.md"
-    legacy_extra.write_bytes(b"keep legacy extra")
-    legacy_extra_status = skill_installer.status_skill_targets(["opencode"], project_root=root, source_root=source)["targets"][0]
-    assert legacy_extra_status["legacy_locations"][0]["status"] == "extra_files"
-    assert legacy_extra_status["legacy_locations"][0]["extra_files"] == ["legacy-extra.md"]
-    assert legacy_extra_status["legacy_locations"][0]["managed_hash_match"] is True
-    assert legacy_extra_status["legacy_locations"][0]["hash_match"] is False
-    legacy_skill_before = (legacy / "SKILL.md").read_bytes()
-    legacy_extra_before = legacy_extra.read_bytes()
-    canonical_extra_before = canonical_extra.read_bytes()
-    (canonical / "SKILL.md").write_text("old", encoding="utf-8")
-
-    update_code = cli.main(["skills", "update", "--targets", "opencode", "--skills-root", str(root), "--format", "json"])
-    update = json.loads(capsys.readouterr().out)
-
-    assert update_code == cli.EXIT_OK
-    assert update["installed_count"] == 1
-    assert (canonical / "SKILL.md").read_text(encoding="utf-8") != "old"
-    assert canonical_extra.read_bytes() == canonical_extra_before
-    assert (legacy / "SKILL.md").read_bytes() == legacy_skill_before
-    assert legacy_extra.read_bytes() == legacy_extra_before
-
-
-def test_setup_opencode_preserves_legacy_skill_tree(monkeypatch, tmp_path, capsys):
-    root = tmp_path / "portable-home"
-    canonical = root / ".config" / "opencode" / "skills" / "smart-search-cli"
-    canonical.mkdir(parents=True)
-    canonical_extra = canonical / "canonical-extra.md"
-    canonical_extra.write_bytes(b"canonical user extra")
-    canonical_extra_before = canonical_extra.read_bytes()
-    legacy = root / ".opencode" / "skills" / "smart-search-cli"
-    legacy.mkdir(parents=True)
-    (legacy / "SKILL.md").write_bytes(b"legacy managed file")
-    legacy_extra = legacy / "legacy-extra.md"
-    legacy_extra.write_bytes(b"legacy user extra")
-    legacy_skill_before = (legacy / "SKILL.md").read_bytes()
-    legacy_extra_before = legacy_extra.read_bytes()
-
-    monkeypatch.setattr(cli.service, "config_set", lambda key, value: {"ok": True, "key": key, "value": "***"})
-    monkeypatch.setattr(cli.service, "config_path", lambda: {"ok": True, "config_file": "C:/tmp/config.json"})
-
-    code = cli.main([
-        "setup",
-        "--non-interactive",
-        "--install-skills",
-        "opencode",
-        "--skills-root",
-        str(root),
-    ])
-    data = json.loads(capsys.readouterr().out)
-
-    assert code == cli.EXIT_OK
-    assert data["skills"]["installed_count"] == 1
-    assert (root / ".config" / "opencode" / "skills" / "smart-search-cli" / "SKILL.md").is_file()
-    assert canonical_extra.read_bytes() == canonical_extra_before
-    assert (legacy / "SKILL.md").read_bytes() == legacy_skill_before
-    assert legacy_extra.read_bytes() == legacy_extra_before
-
-
-def test_skill_installer_status_detects_stale_and_extra_files(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "SKILL.md").write_text("new", encoding="utf-8")
-    root = tmp_path / "project"
-    dest = root / ".agents" / "skills" / "smart-search-cli"
-    dest.mkdir(parents=True)
-
-    (dest / "SKILL.md").write_text("old", encoding="utf-8")
-    stale = skill_installer.status_skill_targets(["codex"], project_root=root, source_root=source)
-    assert stale["targets"][0]["status"] == "stale"
-    assert stale["targets"][0]["stale_files"] == ["SKILL.md"]
-
-    (dest / "SKILL.md").write_text("new", encoding="utf-8")
-    (dest / "OLD.md").write_text("old leftover", encoding="utf-8")
-    extra = skill_installer.status_skill_targets(["codex"], project_root=root, source_root=source)
-    assert extra["targets"][0]["status"] == "extra_files"
-    assert extra["targets"][0]["extra_files"] == ["OLD.md"]
-    assert extra["targets"][0]["managed_hash_match"] is True
-    assert extra["targets"][0]["hash_match"] is False
+    assert "Multi-source web search for AI agents" in captured.err
 
 
 def test_tavily_url_normalization_cases():
@@ -2611,7 +2246,7 @@ def test_setup_guided_zh_groups_minimum_capabilities(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "zh"])
+    code = cli.main(["setup", "--lang", "zh"])
     captured = capsys.readouterr()
     data = json.loads(captured.out)
 
@@ -2651,7 +2286,7 @@ def test_setup_guided_zhipu_optional_reinforcement_saves_url_and_engine(monkeypa
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "zh"])
+    code = cli.main(["setup", "--lang", "zh"])
     captured = capsys.readouterr()
 
     assert code == cli.EXIT_OK
@@ -2678,7 +2313,7 @@ def test_setup_guided_yuanbao_optional_reinforcement_saves_both_secrets(monkeypa
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "zh"])
+    code = cli.main(["setup", "--lang", "zh"])
     captured = capsys.readouterr()
 
     assert code == cli.EXIT_OK
@@ -2720,7 +2355,7 @@ def test_setup_guided_uses_tui_defaults_for_configured_providers(monkeypatch, ca
     monkeypatch.setattr("builtins.input", lambda prompt: "")
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "")
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "en"])
+    code = cli.main(["setup", "--lang", "en"])
     captured = capsys.readouterr()
     data = json.loads(captured.out)
 
@@ -2750,7 +2385,7 @@ def test_setup_guided_en_reports_missing_minimum(monkeypatch, capsys):
     monkeypatch.setattr(cli.service, "config_list", lambda show_secrets=False: {"ok": True, "values": saved.copy()})
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "en"])
+    code = cli.main(["setup", "--lang", "en"])
     captured = capsys.readouterr()
     data = json.loads(captured.out)
 
@@ -2780,7 +2415,7 @@ def test_setup_guided_masks_configured_url_defaults(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "en"])
+    code = cli.main(["setup", "--lang", "en"])
     captured = capsys.readouterr()
 
     assert code == cli.EXIT_OK
@@ -2803,7 +2438,7 @@ def test_setup_guided_main_search_can_save_openai_compatible_peer(monkeypatch, c
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "en"])
+    code = cli.main(["setup", "--lang", "en"])
     captured = capsys.readouterr()
     data = json.loads(captured.out)
 
@@ -2833,7 +2468,7 @@ def test_setup_guided_main_search_saves_single_openai_compatible_provider(monkey
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(secrets))
 
-    code = cli.main(["setup", "--skip-skills", "--lang", "en"])
+    code = cli.main(["setup", "--lang", "en"])
     data = json.loads(capsys.readouterr().out)
 
     assert code == cli.EXIT_OK
@@ -2884,7 +2519,7 @@ def test_setup_interactive_uses_resolved_language(monkeypatch, capsys):
     monkeypatch.setattr(cli.service, "config_list", lambda show_secrets=False: {"ok": True, "values": saved.copy()})
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
 
-    code = cli.main(["setup", "--skip-skills"])
+    code = cli.main(["setup"])
     captured = capsys.readouterr()
 
     assert code == cli.EXIT_OK
@@ -3745,18 +3380,3 @@ def test_retired_calibration_is_clear_and_does_not_connect(format, capsys):
     assert code == cli.EXIT_PARAMETER_ERROR
     assert "retired" in capsys.readouterr().out.lower()
 
-
-def test_desktop_capabilities_report_a_shell_free_launch_command(monkeypatch, tmp_path, capsys):
-    # The Windows App starts a CLI inside WSL from this argv, without a login shell.
-    monkeypatch.delenv("SMART_SEARCH_PACKAGE_ROOT", raising=False)
-    monkeypatch.delenv("SMART_SEARCH_NODE_PATH", raising=False)
-    assert cli.main(["--desktop-capabilities"]) == 0
-    assert json.loads(capsys.readouterr().out)["launch_command"] == [sys.executable, "-m", "smart_search.cli"]
-
-    wrapper = tmp_path / "npm" / "bin" / "smart-search.js"
-    wrapper.parent.mkdir(parents=True)
-    wrapper.write_text("", encoding="utf-8")
-    monkeypatch.setenv("SMART_SEARCH_PACKAGE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SMART_SEARCH_NODE_PATH", "/usr/bin/node")
-    assert cli.main(["--desktop-capabilities"]) == 0
-    assert json.loads(capsys.readouterr().out)["launch_command"] == ["/usr/bin/node", str(wrapper)]

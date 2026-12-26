@@ -1631,7 +1631,7 @@ async def test_research_preflight_failure_keeps_report_fields(monkeypatch, confi
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("level,channels,rounds", [("quick", 1, 2), ("standard", 2, 3), ("deep", 3, 3)])
+@pytest.mark.parametrize("level,channels,rounds", [("quick", 1, 3), ("standard", 2, 3), ("deep", 3, 3)])
 async def test_research_budget_limits_are_distinct(monkeypatch, configured, tmp_path, level, channels, rounds):
     monkeypatch.setenv("TINYFISH_API_KEY", "fixture-tinyfish")
 

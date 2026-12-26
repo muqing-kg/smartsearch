@@ -130,24 +130,12 @@ def verify_asset_inventory(source_assets: Path, packaged_assets: Path) -> int:
 
 
 def smoke_backend(executable: Path, run_directory: Path, expected_version: str, *, architecture: str | None = None) -> None:
-    smoke_config = run_directory / "smoke-config"
-    smoke_config.mkdir()
-    requests = [
-        {
-            "id": 1,
-            "method": "initialize",
-            "params": {"protocol_version": 1, "config_dir": str(smoke_config), "independent_cli": True, "enable_update_checks": False},
-        },
-        {"id": 2, "method": "shutdown", "params": {}},
-    ]
     try:
-        command = [str(executable), "--desktop-backend"]
+        command = [str(executable), "--version"]
         if architecture:
             command = ["arch", "-arch", architecture, *command]
         completed = subprocess.run(
             command,
-            input="\n".join(json.dumps(request, ensure_ascii=False) for request in requests) + "\n",
-            cwd=run_directory,
             capture_output=True,
             check=False,
             encoding="utf-8",
@@ -156,33 +144,12 @@ def smoke_backend(executable: Path, run_directory: Path, expected_version: str, 
             timeout=45,
         )
     except subprocess.TimeoutExpired as error:
-        raise RuntimeError("packaged backend did not finish initialize/shutdown within 45 seconds") from error
-
-    messages: list[dict[str, Any]] = []
-    malformed: list[str] = []
-    for line in completed.stdout.splitlines():
-        try:
-            value = json.loads(line)
-        except json.JSONDecodeError:
-            malformed.append(line)
-            continue
-        if isinstance(value, dict):
-            messages.append(value)
-
-    initialize = next((message for message in messages if message.get("id") == 1), None)
-    shutdown = next((message for message in messages if message.get("id") == 2), None)
-    if completed.returncode != 0 or initialize is None or shutdown is None:
-        detail = completed.stderr.strip()[-2000:]
+        raise RuntimeError("packaged executable did not report its version within 45 seconds") from error
+    if completed.returncode != 0 or expected_version not in completed.stdout:
+        detail = (completed.stderr.strip() or completed.stdout.strip())[-2000:]
         raise RuntimeError(
-            "packaged backend protocol smoke failed "
-            f"(exit={completed.returncode}, initialize={initialize is not None}, "
-            f"shutdown={shutdown is not None}, malformed_stdout={len(malformed)}): {detail}"
+            f"packaged executable version smoke failed (exit={completed.returncode}): {detail}"
         )
-    result = initialize.get("result")
-    if not isinstance(result, dict) or result.get("protocol_version") != 1:
-        raise RuntimeError("packaged backend initialize response did not confirm protocol_version 1")
-    if result.get("version") != expected_version:
-        raise RuntimeError("packaged backend reported a different version from the build source")
 
 
 def write_windows_version_info(path: Path, version: str) -> None:

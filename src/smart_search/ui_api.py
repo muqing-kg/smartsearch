@@ -1,9 +1,8 @@
-"""Request handlers for the local config UI.
+"""Request handlers for the settings panel.
 
-Every function here is a thin adapter over an existing ``service`` / ``config`` /
-``skill_installer`` call and returns a plain dict. Nothing in this module knows about
-HTTP, so the whole API surface is unit-testable without opening a socket, and the
-"no business logic in the server" rule is structural rather than a convention.
+Every function here is a thin adapter over an existing ``service`` / ``config``
+call and returns a plain dict. Nothing in this module knows about
+HTTP, so the whole API surface is unit-testable without opening a socket.
 
 Secrets never leave the process: reads go through ``config.get_saved_config(masked=True)``
 and ``config_list(show_secrets=True)`` is never called from here.
@@ -17,14 +16,6 @@ import math
 
 from . import service
 from .config import config
-from .skill_installer import (
-    DEFAULT_SKILL_TARGET_IDS,
-    SKILL_TARGETS,
-    SkillInstallError,
-    install_skill_targets,
-    parse_skill_targets,
-    status_skill_targets,
-)
 from .ui_metadata import CONFIG_FIELDS, metadata_payload
 
 
@@ -85,10 +76,6 @@ def state() -> dict[str, Any]:
     """`status` plus the field metadata the page only needs to fetch once."""
     payload = status()
     payload["metadata"] = metadata_payload()
-    payload["skill_targets"] = [
-        {"id": target.target_id, "label": target.label, "default": target.target_id in DEFAULT_SKILL_TARGET_IDS}
-        for target in SKILL_TARGETS
-    ]
     return payload
 
 
@@ -215,32 +202,3 @@ def reset_health(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(providers, list):
         return _parameter_error(source_message('providers must be a list or null'))
     return service.reset_provider_health([str(item) for item in providers])
-
-
-def _resolve_targets(raw: Any) -> list[str]:
-    if raw in (None, "", []):
-        return list(DEFAULT_SKILL_TARGET_IDS)
-    if isinstance(raw, list):
-        raw = ",".join(str(item) for item in raw)
-    return parse_skill_targets(str(raw))
-
-
-def skills_status(targets: Any = None) -> dict[str, Any]:
-    try:
-        target_ids = _resolve_targets(targets)
-        return status_skill_targets(target_ids)
-    except SkillInstallError as e:
-        return _parameter_error(str(e), selected=[])
-
-
-def skills_install(payload: dict[str, Any]) -> dict[str, Any]:
-    try:
-        target_ids = _resolve_targets(payload.get("targets"))
-    except SkillInstallError as e:
-        return _parameter_error(str(e), selected=[])
-    if not target_ids:
-        return _parameter_error(source_message('no skill targets selected'), selected=[])
-    try:
-        return install_skill_targets(target_ids)
-    except SkillInstallError as e:
-        return {"ok": False, "error_type": "runtime_error", "error": str(e), "selected": target_ids}

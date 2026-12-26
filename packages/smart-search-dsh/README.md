@@ -112,7 +112,11 @@ CLI and its package assets.
 
 `executableArgs` is a profile-owned fixed vector for deployment adapters; it is
 not tool input. The 181000 ms default preserves Smart Search's 180-second
-search budget and reserves one second for JSON serialization. `timeoutMs` must
+budget for `search` and reserves one second for JSON serialization. `research`
+keeps its own depth-based time limit; pass a tool-level `timeout` only when a
+call should override that limit. A tool-level `timeout` overrides the budget
+for one call.
+`timeoutMs` must
 be from 1000 through 600000, and
 `maxOutputBytes` must be from 4096 through 1048576. The process is started with
 an argument vector, never a model-provided shell command. On Windows, npm

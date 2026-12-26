@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smart-search"
 version = "0.1.38"
-description = "CLI-first multi-source web research with an OpenAI-compatible main search provider, Exa, Context7, Zhipu, Tavily, Firecrawl, and Deep Research planning."
+description = "Python engine for the Smart Search DSH plugin: multi-source web search, page reading, live research and Jev routing."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -32,10 +32,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 smart_search = [
-    "assets/skills/smart-search-cli/SKILL.md",
-    "assets/skills/smart-search-cli/agents/*.yaml",
-    "assets/skills/smart-search-cli/references/*.md",
-    "assets/ui/*.html",
     "assets/i18n/*.json",
 ]
 

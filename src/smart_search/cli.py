@@ -21,14 +21,6 @@ from .sciverse_schema import (
     normalize_sciverse_retrieval,
     normalize_sciverse_sort,
 )
-from .skill_installer import (
-    DEFAULT_SKILL_TARGET_IDS,
-    SKILL_TARGETS,
-    SkillInstallError,
-    install_skill_targets,
-    parse_skill_targets,
-    status_skill_targets,
-)
 
 
 EXIT_OK = 0
@@ -69,13 +61,11 @@ COMMAND_ALIASES = {
     "diagnose": ["diag"],
     "model": ["mdl"],
     "setup": ["init"],
-    "skills": ["skill"],
     "config": ["cfg"],
     "providers": ["prov"],
     "regression": ["reg"],
 }
 
-UI_COMMAND_ALIASES = ["web"]
 PROVIDERS_COMMAND_ALIASES = {
     "status": ["st", "ls"],
     "reset": ["clear"],
@@ -92,11 +82,6 @@ CONFIG_COMMAND_ALIASES = {
 MODEL_COMMAND_ALIASES = {
     "set": ["s"],
     "current": ["cur", "c"],
-}
-
-SKILLS_COMMAND_ALIASES = {
-    "status": ["st"],
-    "update": ["up"],
 }
 
 
@@ -915,81 +900,6 @@ def _format_setup_markdown(data: dict[str, Any]) -> str:
     if saved:
         lines.extend(["", tr('## Saved Values')])
         lines.extend(_markdown_table(["Key", "Value"], [[key, value] for key, value in saved.items()], exact_headers={"Value"}))
-    skills = data.get("skills") or {}
-    if isinstance(skills, dict) and skills:
-        installed = skills.get("installed") or []
-        failed = skills.get("failed") or []
-        lines.extend(["", tr('## Skills'), tr('Installed: {0}', len(installed)), tr('Failed: {0}', len(failed))])
-    lines.extend(_error_lines(data))
-    return "\n".join(lines).strip() + "\n"
-
-
-def _format_skills_markdown(data: dict[str, Any]) -> str:
-    lines = [tr('# Smart Search Skills'), "", tr('Status: {0}', _status_label(data.get('ok')))]
-    if data.get("root"):
-        lines.append(tr('Root: `{0}`', data.get('root')))
-    if data.get("skill"):
-        lines.append(tr('Skill: `{0}`', data.get('skill')))
-    if data.get("bundled_files") is not None:
-        lines.append(tr('Bundled files: {0}', data.get('bundled_files')))
-
-    targets = data.get("targets") or data.get("installed") or []
-    if targets:
-        rows = []
-        for item in targets:
-            rows.append(
-                [
-                    item.get("target", ""),
-                    item.get("status", "installed"),
-                    item.get("files", item.get("installed_files", "")),
-                    item.get("installed_files", ""),
-                    _yes_no(item.get("hash_match")),
-                    len(item.get("extra_files") or []),
-                    item.get("path", ""),
-                ]
-            )
-        lines.extend(["", tr('## Targets')])
-        lines.extend(
-            _markdown_table(
-                ["Target", "Status", "Files", "Installed", "Hash match", "Extra", "Path"],
-                rows,
-                exact_headers={"Path"},
-            )
-        )
-    legacy_rows = []
-    for item in targets:
-        for legacy in item.get("legacy_locations") or []:
-            legacy_rows.append(
-                [
-                    item.get("target", ""),
-                    legacy.get("status", ""),
-                    legacy.get("installed_files", ""),
-                    len(legacy.get("extra_files") or []),
-                    legacy.get("path", ""),
-                ]
-            )
-    if legacy_rows:
-        lines.extend([
-            "",
-            tr('## Legacy Locations'),
-            tr('Reported read-only; setup and update write only to the canonical target.'),
-        ])
-        lines.extend(
-            _markdown_table(
-                ["Target", "Status", "Installed", "Extra", "Path"],
-                legacy_rows,
-                exact_headers={"Path"},
-            )
-        )
-    if data.get("failed"):
-        lines.extend(["", tr('## Failed')])
-        lines.extend(
-            _markdown_table(
-                ["Target", "Path", "Error"],
-                [[item.get("target"), item.get("path"), item.get("error")] for item in data.get("failed", [])],
-                exact_headers={"Path"},
-            )
-        )
     lines.extend(_error_lines(data))
     return "\n".join(lines).strip() + "\n"
 
@@ -1145,8 +1055,6 @@ def _format_markdown(command: str, data: dict[str, Any]) -> str:
         return _format_model_markdown(data)
     if command == "setup":
         return _format_setup_markdown(data)
-    if command == "skills":
-        return _format_skills_markdown(data)
     if command == "providers":
         return _format_providers_markdown(data)
     titles = {
@@ -1315,15 +1223,6 @@ def _format_content(command: str, data: dict[str, Any]) -> str:
             return tr('Setup {0}: {1}\n', _status_label(data.get('ok')), _error_summary(data))
         saved = data.get("saved") or data.get("values") or {}
         return tr('Setup {0}: {1} values saved\n', _status_label(data.get('ok')), len(saved))
-    if command == "skills":
-        if data.get("error"):
-            return tr('Skills {0}: {1}\n', _status_label(data.get('ok')), _error_summary(data))
-        targets = data.get("targets") or data.get("installed") or []
-        counts = data.get("status_counts") or {}
-        if counts:
-            summary = ", ".join(f"{key}={value}" for key, value in sorted(counts.items()))
-            return tr('Skills {0}: {1}\n', _status_label(data.get('ok')), summary)
-        return tr('Skills {0}: {1} targets\n', _status_label(data.get('ok')), len(targets))
     if command in {
         "map",
         "exa-search",
@@ -1397,7 +1296,7 @@ def _smart_search_banner_text() -> str:
 
 def _write_setup_banner(lang: str) -> None:
     banner = _smart_search_banner_text()
-    tagline = _t(lang, "CLI-first multi-source search for AI agents", "CLI-first multi-source search for AI agents")
+    tagline = _t(lang, "Multi-source web search for AI agents", "Multi-source web search for AI agents")
     _write_stderr(f"\n{banner}\n\n   Smart Search\n   {tagline}\n")
 
 
@@ -1758,49 +1657,6 @@ def _select_setup_language(lang: str = "") -> str:
     if answer in {"en", "english"}:
         return "en"
     return "zh"
-
-
-def _skill_target_choices(selected: list[str], lang: str) -> list[dict[str, Any]]:
-    selected_set = set(selected)
-    choices: list[dict[str, Any]] = []
-    for target in SKILL_TARGETS:
-        label = target.label
-        name = f"{label} (~/{target.relative_root})"
-        choices.append({"name": name, "value": target.target_id, "enabled": target.target_id in selected_set})
-    return choices
-
-
-def _prompt_skill_targets(lang: str) -> list[str]:
-    _write_stderr(
-        _t(
-            lang,
-            "\n[可选] 安装 smart-search-cli skill\n用途: 让本机全局 AI 工具知道优先调用 smart-search CLI。\n提示: 只安装 Smart Search skill；不会初始化 Trellis，也不会生成 hooks、agents 或 commands。\n",
-            "\n[Optional] Install the smart-search-cli skill\nPurpose: teach user-level AI tools on this machine to call the smart-search CLI first.\nNote: this only installs the Smart Search skill; it does not initialize Trellis or generate hooks, agents, or commands.\n",
-        )
-    )
-    tui_value = _checkbox_with_tui(
-        _t(lang, "安装给哪些 AI 工具使用?", "Install for which AI tools?"),
-        _skill_target_choices(DEFAULT_SKILL_TARGET_IDS, lang),
-    )
-    if tui_value is not None:
-        return [target.target_id for target in SKILL_TARGETS if target.target_id in set(tui_value)]
-
-    default_text = ",".join(DEFAULT_SKILL_TARGET_IDS)
-    _write_stderr(
-        _t(
-            lang,
-            f"安装 skill 目标 [codex,claude,cursor,.../all/skip] ({default_text}): ",
-            f"Skill install targets [codex,claude,cursor,.../all/skip] ({default_text}): ",
-        )
-    )
-    raw = input("").strip()
-    if not raw:
-        return list(DEFAULT_SKILL_TARGET_IDS)
-    try:
-        return parse_skill_targets(raw)
-    except SkillInstallError as e:
-        _write_stderr(f"{e}\n")
-        return list(DEFAULT_SKILL_TARGET_IDS)
 
 
 def _prompt_main_search(values: dict[str, str], current: dict[str, str], lang: str) -> None:
@@ -2262,7 +2118,6 @@ def _run_guided_setup_prompts(
     current: dict[str, str],
     lang: str,
     *,
-    skill_targets: list[str] | None = None,
     show_banner: bool = True,
 ) -> None:
     config_file = service.config_path()["config_file"]
@@ -2279,30 +2134,11 @@ def _run_guided_setup_prompts(
     _write_setup_keep_note(lang)
     _write_setup_examples(lang)
     _write_setup_status(_setup_status_from_values(_merge_setup_values(current, values)), lang)
-    if skill_targets is not None:
-        skill_targets[:] = _prompt_skill_targets(lang)
     _prompt_main_search(values, current, lang)
     _prompt_docs_search(values, current, lang)
     _prompt_web_fetch(values, current, lang)
     _prompt_optional_enhancements(values, current, lang)
     _prompt_intent_router(values, current, lang)
-
-
-def _write_skill_install_summary(result: dict[str, Any], lang: str) -> None:
-    if not result.get("selected"):
-        _write_stderr(_t(lang, "\nSkill 安装: 已跳过。\n", "\nSkill install: skipped.\n"))
-        return
-    _write_stderr(
-        _t(
-            lang,
-            f"\nSkill 安装结果: installed {result.get('installed_count', 0)}, skipped {result.get('skipped_count', 0)}, failed {result.get('failed_count', 0)}\n",
-            f"\nSkill install result: installed {result.get('installed_count', 0)}, skipped {result.get('skipped_count', 0)}, failed {result.get('failed_count', 0)}\n",
-        )
-    )
-    for item in result.get("installed", []):
-        _write_stderr(f"  [OK] {item.get('label')} -> {item.get('path')}\n")
-    for item in result.get("failed", []):
-        _write_stderr(f"  [FAILED] {item.get('label')} -> {item.get('path')}: {item.get('error')}\n")
 
 
 def _run_advanced_setup_prompts(values: dict[str, str], current: dict[str, str], lang: str) -> None:
@@ -2585,7 +2421,7 @@ async def _run_async_impl(args: argparse.Namespace) -> int:
         research_kwargs = {"include_evidence": False} if args.compact else {}
         data = await service.research(
             args.query, budget=args.budget, evidence_dir=args.evidence_dir,
-            fallback=args.fallback, stream=args.stream, **research_kwargs,
+            fallback=args.fallback, stream=args.stream, timeout_seconds=args.timeout, **research_kwargs,
         )
         return _print_result("research", data, args.format, args.output)
     if args.command == "smoke":
@@ -2662,88 +2498,7 @@ def _run_providers(args: argparse.Namespace) -> int:
     return _print_result("providers", data, args.format, args.output)
 
 
-def _default_ui_lang() -> str:
-    """Guess from the locale; the page has a toggle either way, so never prompt."""
-    return current_language()
-
-
-def _run_ui(args: argparse.Namespace) -> int:
-    from . import ui_server
-
-    lang = getattr(args, "lang", "") or _default_ui_lang()
-    if getattr(args, "check", False):
-        # Resolves and reads the bundled page without binding a port, so a packaging
-        # mistake shows up in CI instead of as a 500 for a user.
-        try:
-            page = ui_server.load_page_source()
-        except (OSError, FileNotFoundError, ModuleNotFoundError) as e:
-            data = {"ok": False, "error_type": "runtime_error", "error": tr('UI asset missing: {0}', e)}
-            return _print_result("ui", data, args.format, args.output)
-        data = {"ok": True, "error_type": "", "error": "", "asset_bytes": len(page.encode("utf-8"))}
-        return _print_result("ui", data, args.format, args.output)
-
-    options = ui_server.UIServerConfig(
-        port=getattr(args, "port", 0) or 0,
-        idle_timeout=getattr(args, "idle_timeout", ui_server.DEFAULT_IDLE_TIMEOUT),
-        lang=lang,
-        open_browser=not getattr(args, "no_browser", False),
-    )
-    try:
-        data = ui_server.serve(options, announce=_write_stderr_line)
-    except OSError as e:
-        data = {"ok": False, "error_type": "runtime_error", "error": tr('无法启动本地服务: {0}', e)}
-    return _print_result("ui", data, args.format, args.output)
-
-
-def _write_stderr_line(line: str) -> None:
-    _write_stderr(line + "\n")
-
-
-def _skill_targets_from_args(args: argparse.Namespace) -> list[str]:
-    if getattr(args, "all", False):
-        return [target.target_id for target in SKILL_TARGETS]
-    raw = getattr(args, "targets", "") or ""
-    if raw:
-        return parse_skill_targets(raw)
-    return list(DEFAULT_SKILL_TARGET_IDS)
-
-
-def _run_skills(args: argparse.Namespace) -> int:
-    try:
-        target_ids = _skill_targets_from_args(args)
-    except SkillInstallError as e:
-        data = {"ok": False, "error_type": "parameter_error", "error": str(e), "selected": []}
-        return _print_result("skills", data, args.format, args.output)
-
-    if args.skills_command == "status":
-        try:
-            data = status_skill_targets(target_ids, project_root=args.skills_root)
-        except SkillInstallError as e:
-            data = {"ok": False, "error_type": "runtime_error", "error": str(e), "selected": target_ids}
-        return _print_result("skills", data, args.format, args.output)
-
-    if args.skills_command == "update":
-        try:
-            data = install_skill_targets(target_ids, project_root=args.skills_root)
-        except SkillInstallError as e:
-            data = {"ok": False, "error_type": "runtime_error", "error": str(e), "selected": target_ids}
-        return _print_result("skills", data, args.format, args.output)
-
-    if args.skills_command == "remove":
-        from .skill_maintenance import remove
-        data = remove(target_ids, home=args.skills_root or None, env={} if args.skills_root else None)
-        return _print_result("skills", data, args.format, args.output)
-
-    data = {"ok": False, "error_type": "parameter_error", "error": tr('Unknown skills command'), "selected": target_ids}
-    return _print_result("skills", data, args.format, args.output)
-
-
 def _run_setup(args: argparse.Namespace) -> int:
-    try:
-        explicit_skill_targets = parse_skill_targets(args.install_skills) if args.install_skills else []
-    except SkillInstallError as e:
-        data = {"ok": False, "error_type": "parameter_error", "error": str(e), "config_file": service.config_path()["config_file"]}
-        return _print_result("setup", data, args.format, args.output)
 
     legacy_xai_setup = any(
         getattr(args, key, "")
@@ -2819,7 +2574,6 @@ def _run_setup(args: argparse.Namespace) -> int:
     }
 
     lang = args.lang if args.lang in {"zh", "en"} else "zh"
-    selected_skill_targets: list[str] = list(explicit_skill_targets)
     setup_warnings: list[str] = []
     current_for_setup: dict[str, str] = {}
 
@@ -2830,8 +2584,7 @@ def _run_setup(args: argparse.Namespace) -> int:
         if args.advanced:
             _run_advanced_setup_prompts(values, current_for_setup, lang)
         else:
-            skill_targets_for_prompt = selected_skill_targets if not args.skip_skills and not selected_skill_targets else None
-            _run_guided_setup_prompts(values, current_for_setup, lang, skill_targets=skill_targets_for_prompt, show_banner=False)
+            _run_guided_setup_prompts(values, current_for_setup, lang, show_banner=False)
     if any(values.get(key) for key in service.config.RETIRED_ROUTER_KEYS):
         setup_warnings.append("Embedding/classifier settings are retained for compatibility but no longer used. No preset was applied.")
 
@@ -2886,26 +2639,14 @@ def _run_setup(args: argparse.Namespace) -> int:
                 return _print_result("setup", data, args.format, args.output)
             saved[key] = result.get("value", "")
 
-    skill_result = None
-    if not args.skip_skills and selected_skill_targets:
-        skill_result = install_skill_targets(selected_skill_targets, project_root=args.skills_root)
-
-    ok = True if skill_result is None else bool(skill_result.get("ok", False))
-    data = {"ok": ok, "config_file": service.config_path()["config_file"], "saved": saved}
+    data = {"ok": True, "config_file": service.config_path()["config_file"], "saved": saved}
     if setup_warnings:
         data["warnings"] = setup_warnings
-    if skill_result is not None:
-        data["skills"] = skill_result
-        if not skill_result.get("ok", False):
-            data["error_type"] = "runtime_error"
-            data["error"] = "One or more skill targets failed to install."
     if not args.non_interactive:
         current_after = service.config_list(show_secrets=True)["values"]
         final_values = _merge_setup_values(current_after, values)
         final_status = _setup_status_from_values(final_values)
         _write_stderr(_t(lang, "\n保存完成。\n", "\nSaved.\n"))
-        if skill_result is not None:
-            _write_skill_install_summary(skill_result, lang)
         _write_setup_status(final_status, lang, final=True)
         missing = service._minimum_profile_result("standard", final_status)["missing"]
         if missing:
@@ -2968,9 +2709,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("-v", "--v", "--version", action="version", version=f"%(prog)s {_get_version()}")
     sub = parser.add_subparsers(dest="command", required=True, parser_class=SmartSearchArgumentParser)
-
-    guide = sub.add_parser("agent-guide", help="Read the current CLI instructions for Agents.")
-    guide.add_argument("section", nargs="?", default="SKILL.md")
 
     search_parser = sub.add_parser(
         "search", aliases=COMMAND_ALIASES["search"], help="Run single-pass retrieval through one selected channel."
@@ -3304,6 +3042,13 @@ def build_parser() -> argparse.ArgumentParser:
     research_parser.add_argument("--evidence-dir", default="")
     research_parser.add_argument("--fallback", choices=["auto", "off"], default="auto")
     research_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="Total research budget in seconds; overrides the research depth time limit.",
+    )
+    research_parser.add_argument(
         "--compact", action="store_true",
         help="Omit raw evidence excerpts from stdout; full reports remain in the evidence directory.",
     )
@@ -3353,48 +3098,6 @@ def build_parser() -> argparse.ArgumentParser:
     model_current.set_defaults(model_command="current")
     _add_format_args(model_current)
 
-    skills_parser = sub.add_parser(
-        "skills",
-        aliases=COMMAND_ALIASES["skills"],
-        help="Inspect or update installed smart-search-cli skills.",
-    )
-    skills_parser.set_defaults(command="skills")
-    skills_sub = skills_parser.add_subparsers(dest="skills_command", required=True, parser_class=SmartSearchArgumentParser)
-    skills_status = skills_sub.add_parser("status", aliases=SKILLS_COMMAND_ALIASES["status"], help="Compare bundled and installed skill files.")
-    skills_status.set_defaults(skills_command="status")
-    skills_status.add_argument(
-        "--targets",
-        default=",".join(DEFAULT_SKILL_TARGET_IDS),
-        help="Comma-separated AI tool targets, e.g. codex,claude,cursor,hermes.",
-    )
-    skills_status.add_argument("--all", action="store_true", help="Check every known skill target.")
-    skills_status.add_argument(
-        "--skills-root",
-        default="",
-        help="Advanced synthetic home-directory override for portable or test installs; defaults to the current user's home directory.",
-    )
-    _add_format_args(skills_status)
-    skills_update = skills_sub.add_parser("update", aliases=SKILLS_COMMAND_ALIASES["update"], help="Overwrite selected installed skill files with bundled assets.")
-    skills_update.set_defaults(skills_command="update")
-    skills_update.add_argument(
-        "--targets",
-        default=",".join(DEFAULT_SKILL_TARGET_IDS),
-        help="Comma-separated AI tool targets, e.g. codex,claude,cursor,hermes.",
-    )
-    skills_update.add_argument("--all", action="store_true", help="Update every known skill target.")
-    skills_update.add_argument(
-        "--skills-root",
-        default="",
-        help="Advanced synthetic home-directory override for portable or test installs; defaults to the current user's home directory.",
-    )
-    _add_format_args(skills_update)
-    skills_remove = skills_sub.add_parser("remove", help="Remove selected Skills, keeping a backup of their files.")
-    skills_remove.set_defaults(skills_command="remove")
-    skills_remove.add_argument("--targets", default=",".join(DEFAULT_SKILL_TARGET_IDS))
-    skills_remove.add_argument("--all", action="store_true")
-    skills_remove.add_argument("--skills-root", default="")
-    _add_format_args(skills_remove)
-
     providers_parser = sub.add_parser(
         "providers",
         aliases=COMMAND_ALIASES["providers"],
@@ -3441,40 +3144,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_format_args(providers_test)
 
-    ui_parser = sub.add_parser(
-        "ui",
-        aliases=UI_COMMAND_ALIASES,
-        help="Open a temporary local page to review configuration and test provider keys.",
-    )
-    ui_parser.set_defaults(command="ui")
-    ui_parser.add_argument("--port", type=int, default=0, help="Port to bind on 127.0.0.1 (default: a free one).")
-    ui_parser.add_argument("--no-browser", action="store_true", help="Print the URL without opening a browser.")
-    ui_parser.add_argument(
-        "--idle-timeout",
-        type=float,
-        default=900.0,
-        help="Exit after this many idle seconds; 0 keeps it running (default: %(default)s).",
-    )
-    ui_parser.add_argument("--check", action="store_true", help="Verify the bundled page is installed, then exit.")
-    _add_format_args(ui_parser)
-
     setup_parser = sub.add_parser(
         "setup", aliases=COMMAND_ALIASES["setup"], help="Interactively save local provider configuration."
     )
     setup_parser.set_defaults(command="setup")
     setup_parser.add_argument("--non-interactive", action="store_true", help="Only save values passed as flags.")
     setup_parser.add_argument("--advanced", action="store_true", help="Show every low-level config key in interactive setup.")
-    setup_parser.add_argument("--skip-skills", action="store_true", help="Skip user-level smart-search-cli skill installation.")
-    setup_parser.add_argument(
-        "--install-skills",
-        default="",
-        help="Comma-separated AI tool targets for smart-search-cli skill installation, e.g. codex,claude,cursor,hermes.",
-    )
-    setup_parser.add_argument(
-        "--skills-root",
-        default="",
-        help="Advanced synthetic home-directory override for portable or test installs; defaults to the current user's home directory.",
-    )
     setup_parser.add_argument("--xai-api-url", default="", help=argparse.SUPPRESS)
     setup_parser.add_argument("--xai-api-key", default="", help=argparse.SUPPRESS)
     setup_parser.add_argument("--xai-model", default="", help=argparse.SUPPRESS)
@@ -3617,14 +3292,10 @@ def _main(argv: list[str] | None = None) -> int:
             return _run_regression()
         if args.command == "setup":
             return _run_setup(args)
-        if args.command == "skills":
-            return _run_skills(args)
         if args.command == "config":
             return _run_config(args)
         if args.command == "providers":
             return _run_providers(args)
-        if args.command == "ui":
-            return _run_ui(args)
         if args.command == "model":
             return _run_model(args)
         return asyncio.run(_run_async(args))
@@ -3633,28 +3304,11 @@ def _main(argv: list[str] | None = None) -> int:
         return EXIT_RUNTIME_ERROR
 
 
-def _desktop_launch_command() -> list[str]:
-    """Argv that starts this same CLI without a shell, e.g. inside WSL from the Windows App."""
-    package_root = os.environ.get("SMART_SEARCH_PACKAGE_ROOT", "")
-    node = os.environ.get("SMART_SEARCH_NODE_PATH", "")
-    wrapper = Path(package_root) / "npm" / "bin" / "smart-search.js"
-    if package_root and node and wrapper.is_file():
-        return [node, str(wrapper)]
-    if getattr(sys, "frozen", False):
-        return [sys.executable]
-    return [sys.executable, "-m", "smart_search.cli"]
-
-
 def main(argv: list[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments == ["--desktop-backend"]:
         from .desktop_backend import main as desktop_main
         return desktop_main()
-    if arguments == ["--desktop-capabilities"]:
-        print(json.dumps({"product": "smart-search", "version": _get_version(), "activity_protocol_version": 1,
-                          "desktop_protocol_version": 1, "skills_protocol_version": 1,
-                          "launch_command": _desktop_launch_command()}))
-        return EXIT_OK
     try:
         arguments, language, warning = _command_language(arguments)
     except ValueError as error:
@@ -3662,25 +3316,8 @@ def main(argv: list[str] | None = None) -> int:
             _write_stderr(render_messages(tr(str(error))) + "\n")
         return EXIT_PARAMETER_ERROR
     with use_language(language):
-        if arguments[:1] == ["agent-guide"] and not any(arg in {"--help", "-h"} for arg in arguments):
-            from .skill_maintenance import maintain
-            with contextlib.suppress(OSError, ValueError):
-                maintain()
-            from .skill_installer import _load_skill_files
-            files = dict(_load_skill_files())
-            section = arguments[1] if len(arguments) == 2 else "SKILL.md"
-            if len(arguments) > 2 or section not in files or not section.endswith(".md"):
-                _write_stderr("Usage: smart-search agent-guide [" + " | ".join(name for name in files if name.endswith(".md")) + "]\n")
-                return EXIT_PARAMETER_ERROR
-            print(files[section].decode("utf-8"))
-            print("\nRead a referenced document with: smart-search agent-guide <relative-path>")
-            return EXIT_OK
         if warning:
             _write_stderr(str(tr(warning)) + "\n")
-        if arguments and arguments[0] not in {"--help", "-h", "--version", "skills"}:
-            from .skill_maintenance import maintain
-            with contextlib.suppress(OSError, ValueError):
-                maintain()
         return _observed_main(arguments)
 
 
@@ -3724,7 +3361,7 @@ def _command_language(arguments):
 def _observed_main(arguments):
     first = arguments[0] if arguments else ""
     command = next((name for name, aliases in COMMAND_ALIASES.items() if first in [name, *aliases]), "unknown")
-    command = {"--help": "help", "-h": "help", "--version": "version", "ui": "ui", "web": "ui"}.get(first, command)
+    command = {"--help": "help", "-h": "help", "--version": "version"}.get(first, command)
     with activity.observe(command, version=_get_version()) as run:
         code = _main(arguments)
         run.finish(code)

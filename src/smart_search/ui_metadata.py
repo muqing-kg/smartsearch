@@ -1,10 +1,8 @@
 """Presentation metadata for every supported config key.
 
 The config layer stores a flat set of key names with no grouping, labels, types or
-descriptions, and the only human-readable label table lives inside the interactive
-setup wizard's prompt list, which covers 50 of them. That is workable for a CLI that
-asks one question at a time and hopeless for a page that has to show the whole
-surface at once without burying the reader.
+descriptions. The settings page has to show the whole surface at once without
+burying the reader, so this module carries that presentation metadata.
 
 This module is deliberately additive. ``Config._CONFIG_KEYS`` stays authoritative for
 which keys exist, and each getter's inline literal stays authoritative for what a key
@@ -115,22 +113,6 @@ SECTIONS: tuple[Section, ...] = (
         blurb_zh="出问题的时候才需要动这里。",
         blurb_en="Only worth touching when something is wrong.",
     ),
-    Section(
-        id="tryit",
-        order=8,
-        label_zh="试跑一条",
-        label_en="Try it",
-        blurb_zh="route 免费预览可用能力；这里的真实搜索只运行一轮。深入搜索请在 App 中选择在线研究，或使用 CLI 的 research 命令。",
-        blurb_en="route previews available capabilities for free; a real search here runs once. For deeper research, choose Online research in the App or use the CLI research command.",
-    ),
-    Section(
-        id="skills",
-        order=7,
-        label_zh="Skill 安装",
-        label_en="Skill install",
-        blurb_zh="把 smart-search 的用法装进你的 AI 工具，它才知道有这个命令。",
-        blurb_en="Installs the smart-search skill into your AI tools so they know the command exists.",
-    ),
 )
 
 
@@ -171,7 +153,7 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
        default=Config._DEFAULT_OPENAI_COMPATIBLE_API_MODE,
        choices=tuple(sorted(Config._ALLOWED_OPENAI_COMPATIBLE_API_MODES)),
        provider="openai-compatible", capabilities=("main_search",)),
-    # A plain text field on purpose, with no `choices`: the Windows App draws any field with choices as a closed
+    # A plain text field on purpose, with no `choices`: the settings page draws any field with choices as a closed
     # dropdown, preselects the first choice when the saved value is not one of them (an empty value never is),
     # and counts that preselection as "unchanged". Empty could not be shown and web_search could not be saved.
     _f(key="OPENAI_COMPATIBLE_TOOLS", section="getting_started", tier="advanced", kind="csv",
@@ -603,9 +585,9 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
 
     # ---- diagnostics -------------------------------------------------------
     _f(key="SMART_SEARCH_LANGUAGE", section="diagnostics", tier="advanced", kind="enum",
-       label_zh="CLI 语言", label_en="CLI language", choices=("auto", "zh", "en"), default="auto",
-       help_zh="CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。",
-       help_en="Language for the CLI interface and output; override per call with --lang."),
+       label_zh="界面语言", label_en="Interface language", choices=("auto", "zh", "en"), default="auto",
+       help_zh="插件界面、提示与错误信息使用的语言；选 auto 跟随系统。",
+       help_en="Language for the plugin interface, messages and errors; auto follows the system."),
     _f(key="SMART_SEARCH_DEBUG", section="diagnostics", tier="advanced", kind="bool",
        help_zh="输出更多排错信息；仅排查问题时开启，不会自动验证 API Key。",
        help_en="Enable extra troubleshooting output. Use when diagnosing a problem; this does not validate API keys.",
@@ -698,10 +680,6 @@ STATUS_LABELS: dict[str, dict[str, str]] = {
     "completed": {"zh": "已完成", "en": "Completed"},
     "failed": {"zh": "失败", "en": "Failed"},
     "stale": {"zh": "记录过期", "en": "Stale"},
-    # skill install status
-    "up_to_date": {"zh": "已是最新", "en": "Up to date"},
-    "missing": {"zh": "未安装", "en": "Not installed"},
-    "extra_files": {"zh": "有多余文件", "en": "Extra files present"},
     # config value source
     "environment": {"zh": "环境变量", "en": "Environment variable"},
     "config_file": {"zh": "配置文件", "en": "Config file"},

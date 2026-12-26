@@ -141,7 +141,15 @@ test('research tool passes --budget when provided', async () => {
 
   assert.equal(result.ok, true)
   assert.equal(result.result.command, 'research')
-  assert.deepEqual(result.result.args, ['--compact', '--budget', 'deep', '--format', 'json'])
+  assert.deepEqual(result.result.args, ['--timeout', '2.7', '--compact', '--budget', 'deep', '--format', 'json'])
+})
+
+test('research tool passes an explicit timeout once and keeps the configured budget otherwise', async () => {
+  const research = toolByName(createSmartSearchTools(config(), d => d), 'smart_search_research')
+  const explicit = await research.execute({ query: 'AI news', timeout: 12 }, {})
+  assert.equal(explicit.ok, true)
+  assert.equal(explicit.result.args.filter((value) => value === '--timeout').length, 1)
+  assert.equal(explicit.result.args[explicit.result.args.indexOf('--timeout') + 1], '12')
 })
 
 test('map tool rejects non-HTTP URLs', async () => {
@@ -211,7 +219,7 @@ for (const command of ['deep', 'research']) {
       const result = await tool.execute({ query: 'Python async', budget }, {})
       assert.equal(result.ok, true)
       const expectedArgs = command === 'research'
-        ? ['--compact', '--budget', budget, '--format', 'json']
+        ? ['--timeout', '2.7', '--compact', '--budget', budget, '--format', 'json']
         : ['--budget', budget, '--format', 'json']
       assert.deepEqual(result.result.args, expectedArgs)
     }
