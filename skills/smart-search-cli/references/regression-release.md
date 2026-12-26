@@ -42,5 +42,5 @@ Run `smart-search regression` before considering CLI or skill changes complete.
 - If concurrent backfill jobs hit npm `E409`, re-dispatch only the affected versions serially after checking whether the version already appeared in the registry.
 - Finish with a diff-style gap check: expected beta version list minus npm versions equals empty, and expected `vX.Y.Z-beta.N` list minus GitHub prereleases equals empty.
 - Local verification after a test release must use an exact install target, such as `mise use -g "npm:@muqing-kg/smart-search@0.1.10-beta.3" -y --pin`, followed by `mise reshim`, `where.exe smart-search`, `smart-search --version`, packaged `smart-search regression`, and `smart-search smoke --mock --format json`.
-- Also pipe a non-ASCII JSON command such as `smart-search deep "深度搜索一下最近的比特币行情" --format json | ConvertFrom-Json` to verify the Windows npm/mise wrapper is emitting UTF-8 JSON, not locale-encoded bytes.
+- Also pipe a non-ASCII JSON command such as `smart-search deep "深度搜索一下最近的比特币行情" --format json | ConvertFrom-Json` to verify Windows output is UTF-8 JSON, not locale-encoded bytes.
 - Before any remote release action, run the local temporary-prefix tarball smoke so a package from `npm pack` proves its wrapper, packaged regression fallback, and mock smoke without touching a global install.

@@ -6,10 +6,10 @@ Thank you for helping. Smart Search routes one question across many search, fetc
 
 ## Every pull request
 
-- Run the **full** test suite, not a subset: `mise run test` (or `python -m pytest -q` in your virtualenv). Also run `mise run parity` (`node npm/scripts/check-skill-parity.js`) when you touch `skills/`, and `python scripts/generate_references.py` when you add commands or configuration keys (the guide's reference pages are generated and tested).
-- New user-facing messages go through `source_message(...)` and need a Chinese and English pair in `src/smart_search/assets/i18n/messages.json` (the macOS copy must stay byte-identical).
-- Configuration keys must be registered in `Config._CONFIG_KEYS` and described in `ui_metadata.py`, otherwise the App and the local settings page cannot save them.
-- Changes under `src/`, `desktop/`, `npm/` or `packages/` must update `codestable/spec/` or add a short record in `codestable/issues/` saying how the current spec is affected. The pre-commit hook (`git config core.hooksPath .githooks`) checks this.
+- Run the **full** test suite, not a subset: `mise run test` (or `python -m pytest -q` in your virtualenv). When you touch `skills/`, keep `skills/smart-search-cli/` and `src/smart_search/assets/skills/smart-search-cli/` identical, and run `python scripts/generate_references.py` when you add commands or configuration keys (the guide's reference pages are generated and tested).
+- New user-facing messages go through `source_message(...)` and need a Chinese and English pair in `src/smart_search/assets/i18n/messages.json`.
+- Configuration keys must be registered in `Config._CONFIG_KEYS` and described in `ui_metadata.py`, otherwise the local settings page cannot save them.
+- Changes under `src/` or `packages/` must update `codestable/spec/` or add a short record in `codestable/issues/` saying how the current spec is affected. The pre-commit hook (`git config core.hooksPath .githooks`) checks this.
 - Keep one topic per pull request. Large changes that mix unrelated fixes are hard to verify and may be split or re-done by maintainers.
 
 ## Adding a provider you work for
@@ -25,8 +25,6 @@ We welcome providers contributed by the people who build them. Because the proje
 7. **Keyless or anonymous endpoints** are offered only as an explicitly named command that sends just the typed query after the user confirms each call. They are never listed as configured and never join automatic routing.
 8. **Maintenance.** Name a contact for API changes. If the upstream API breaks, shuts down or stays unusable for 30 days without a fix, maintainers may mark the provider experimental, take it out of the fallback chains, or remove it.
 
-The reasoning behind these rules is in `.agents/notes/implemented/process/2026-11-24-vendor-provider-contributions.md`.
-
 ---
 
 ## 中文
@@ -35,10 +33,10 @@ The reasoning behind these rules is in `.agents/notes/implemented/process/2026-1
 
 ### 每个 PR
 
-- 跑**全量**测试 `mise run test`（或在虚拟环境里 `python -m pytest -q`），不要只挑几个文件。改了 `skills/` 跑 `mise run parity`（即 `node npm/scripts/check-skill-parity.js`）；加了命令或配置键跑 `python scripts/generate_references.py`（指南的参考页是生成的，有测试校验）。
-- 面向用户的新文字用 `source_message(...)`，并在 `src/smart_search/assets/i18n/messages.json` 补中英两条（macOS 那份副本必须逐字节一致）。
-- 配置键要登记进 `Config._CONFIG_KEYS`，并在 `ui_metadata.py` 里描述，否则 App 和本地配置页存不进去。
-- 改了 `src/`、`desktop/`、`npm/`、`packages/`，要同时更新 `codestable/spec/`，或者在 `codestable/issues/` 留一条短记录写明对现状规格的影响。pre-commit（`git config core.hooksPath .githooks`）会检查。
+- 跑**全量**测试 `mise run test`（或在虚拟环境里 `python -m pytest -q`），不要只挑几个文件。改了 `skills/` 时保持 `skills/smart-search-cli/` 与 `src/smart_search/assets/skills/smart-search-cli/` 一致；加了命令或配置键跑 `python scripts/generate_references.py`（指南的参考页是生成的，有测试校验）。
+- 面向用户的新文字用 `source_message(...)`，并在 `src/smart_search/assets/i18n/messages.json` 补中英两条。
+- 配置键要登记进 `Config._CONFIG_KEYS`，并在 `ui_metadata.py` 里描述，否则本地配置页存不进去。
+- 改了 `src/`、`packages/`，要同时更新 `codestable/spec/`，或者在 `codestable/issues/` 留一条短记录写明对现状规格的影响。pre-commit（`git config core.hooksPath .githooks`）会检查。
 - 一个 PR 只做一件事。把几件不相干的修复混在一起很难验证，维护者可能会拆开或重做。
 
 ### 提交你所在公司的服务商
@@ -57,5 +55,3 @@ The reasoning behind these rules is in `.agents/notes/implemented/process/2026-1
 6. **让维护者能实测**：提供免费额度或临时测试 key，要覆盖声明的全部能力；key 不进仓库，也不进 CI。维护者实测过、记下日期和结果之前，标为 `experimental`。
 7. **免 key 或匿名端点**只能做成按名显式调用的命令：每次经用户确认，只发送本次输入的查询，不显示为已配置，也不进入自动选路。
 8. **维护**：留一个接口变更的联系人。上游接口坏了、停服，或者 30 天不可用又没人修，维护者可以把它降为实验性、移出回退链或删除。
-
-为什么这样定，见 `.agents/notes/implemented/process/2026-11-24-vendor-provider-contributions.md`。

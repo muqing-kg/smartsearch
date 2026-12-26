@@ -2948,7 +2948,6 @@ def _run_regression() -> int:
         "tests/test_intent_router.py",
         "tests/test_jev.py",
         "tests/test_regression.py",
-        "tests/test_release_workflow.py",
     ]
     if not all((root / pattern).exists() for pattern in patterns):
         print("Packaged install has no test files; running mock smoke regression instead.", file=sys.stderr)

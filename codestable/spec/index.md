@@ -56,20 +56,19 @@ flowchart LR
 - 没有 TypeSafe Key 或拿不到有效判断时，默认按本地能力规则选路并把结果标为降级；也可以设成直接报错，或固定用本地路由，本地路由从不调用 Jev。
 - 两个阈值是初始策略，还要用真实问题校准。
 
-## App、CLI 与核心怎样分工
+## CLI、DSH 插件与核心怎样分工
 
-一套业务核心、多个兼容入口。配置、校验、选路和状态都由共享 Python 核心决定；App 不自己重算服务商能力、Key 是否有效、回退或冷却结果。
+一套业务核心、两个入口。配置、校验、选路和状态都由共享 Python 核心决定；DSH 插件不自己重算服务商能力、Key 是否有效、回退或冷却结果。
 
-- **App 不带 CLI。** App 只分发原生界面和原生安装管理器，不带搜索引擎、Python 或 CLI。CLI 装在用户自己的 npm 里，App 通过所选的 npm 安装、修复、更新和卸载它，但不下载运行环境、不提权、不改全局 npm 配置或 PATH。Windows App 也能连接 WSL 发行版里的 CLI，配置、Skills 和活动记录归所选的那一边。
-- **怎样连接。** App 用 `--desktop-backend` 启动所选 CLI，经标准输入输出交换一行一个 JSON 的私有协议（v1）；stderr 只做诊断，不开 HTTP 监听，不经 shell。兼容性靠 `--desktop-capabilities` 协商产品标识和协议版本，不要求两边版本号相同。
-- **CLI 怎样分发。** npm 主包按精确版本的可选依赖，挑选 macOS、Windows、Linux 的 x64 或 arm64 平台包；平台包自带冻结的 Python 解释器和依赖，没有 postinstall，不回退到系统 Python。CLI 只要求 Node.js 18+；Linux 还要求 glibc 2.35+。
-- **各自更新。** App 由 Sparkle（macOS）和 Velopack（Windows）更新，App 更新不会替换 CLI；CLI 自己检查 npm 上的新版本，只提示，不自动安装。
-- **Skills 归 CLI 管。** 目标清单、正文、状态、安装、备份和移除都由 CLI 提供。装进 Agent 的是稳定的短入口，完整说明用 `smart-search agent-guide` 从当前 CLI 读取。
-- **活动是共享的元数据。** CLI 和 App 把每次调用的命令、来源、阶段、服务商、耗时和结果状态写进配置目录里的活动记录，App 因此能看到 AI 从终端发起的调用。
+- **CLI 入口。** `smart-search` 命令提供全部检索、抓取、研究、配置、诊断、意图路由、Skills 安装维护和活动记录能力。
+- **DSH 插件入口。** `packages/smart-search-dsh` 把打包好的运行时（PyInstaller 冻结的 `smart-search` 可执行文件）内置在插件 `runtime/` 下，由 Node 宿主进程调用它并解析 JSON 输出；DSH 凭据不传进 Smart Search，Python 主包也不依赖 DSH。
+- **怎样构建运行时。** `packages/smart-search-dsh/scripts/build-runtime.mjs` 调用 `desktop/scripts/build_backend.py`，产物落在插件包 `runtime/smart-search/`。
+- **Skills 归 CLI 管。** 目标清单、正文、状态、安装、备份和移除都由 CLI 提供。
+- **活动是共享的元数据。** CLI 把每次调用的命令、来源、阶段、服务商、耗时和结果状态写进配置目录里的活动记录。
 
 ## 界面（当前）
 
-两端都是原生应用：Windows 用 WinUI 3 / C#，macOS 用 SwiftUI / Swift，有同样的六个工作区：概览、服务商、搜索与研究、活动、更新 Skills、设置与关于。概览是唯一完整的环境管理入口。结果先给可读正文和来源，原始 JSON 只放在高级展开里。App 默认跟随系统语言，可选中文或英文；CLI 有自己的语言偏好，也可以单次加 `--lang`。
+界面只有 CLI 的文本输出（结果先给可读正文和来源，`--format json` 给机器可读输出）和 `smart-search ui` 起的临时本地配置页。CLI 有自己的语言偏好，也可以单次加 `--lang`；配置页跟随所选语言。
 
 ## 统一语言
 
@@ -88,18 +87,14 @@ flowchart LR
 
 **做 / 不做**
 
-- 不自带搜索。服务商测试、搜索、研究、`doctor` 和加 `--remote` 的 `route` 会调用服务商，可能消耗对方额度；打开 App、读取状态、检查本地环境、不加 `--remote` 的 `route` 和 `deep` 都不发计费请求。
-- App 不终止外部 CLI 进程。关闭时如果 App 自己的任务还在跑，只提供后台继续、停止并退出或返回。
-- 安装或移动 App 不会静默迁移、覆盖原配置；卸载 CLI 或 App 后，配置和 Skills 仍在。
+- 不自带搜索。服务商测试、搜索、研究、`doctor` 和加 `--remote` 的 `route` 会调用服务商，可能消耗对方额度；读取状态、检查本地环境、不加 `--remote` 的 `route` 和 `deep` 都不发计费请求。
+- 卸载 CLI 或插件后，配置和 Skills 仍在。
 - 实验性能力保持显式的实验性标识。
-- Windows 与 macOS 分别验证，每版发版说明写明各自验证到哪一步。两端的签名都不等于系统默认信任：Windows 是自签名证书，macOS 没有 Developer ID 或公证。
-- DeepSeek Harness 插件包是实验性的、独立的有界桥接：十个工具只调用公开 CLI 的 JSON 输出，不暴露配置、安装、凭据、选服务商、shell 或任意命令；DSH 凭据不会传进 Smart Search，也不给主包加 DSH 依赖。
+- DeepSeek Harness 插件包是独立的有界桥接：工具只调用公开 CLI 的 JSON 输出，不暴露配置、安装、凭据、选服务商、shell 或任意命令；DSH 凭据不会传进 Smart Search，也不给主包加 DSH 依赖。
 
 **排除了什么**
 
-- App 只读取所选 npm 的全局目录，不扫描、不接管 PATH 里 pip 或 uv 装的开发版；手动指定的路径无效时不回退到别的环境。
 - codex-tweaks 只作结构和原生桌面体验的参考，不继承它的品牌、插件注入业务或全部实现。
-- 更细的决定记在 `.agents/notes/`。
 
 **长期质量约束**
 
@@ -111,10 +106,6 @@ flowchart LR
 
 ## 想深入时
 
-- 产品为谁、守哪些原则 → `PRODUCT.md`
-- 改桌面界面 → `DESIGN.md`（以 macOS 为主，末节是 Windows 适配）；Windows 的编译和视觉验收记录在 `docs/windows-ui-parity.md`
-- 改 App、CLI 与 Skill 的分工，或安装、更新流程 → `docs/app-cli-boundary.md`
-- 改原生客户端与后端之间的协议 → `desktop/PROTOCOL.md`
 - 改选路 → `docs/jev-routing.md`
 - 改研究流程的证据选路、原文回退和完成状态 → [研究证据流程](research-evidence.md)
 - 用户视角的完整说明 → `docs/guide/zh-CN/`（英文在 `docs/guide/en/`）
@@ -133,10 +124,9 @@ flowchart LR
 | 桌面私有后端 | `src/smart_search/desktop_backend.py`，以及同目录 desktop_ 开头的模块 |
 | 活动记录 | `src/smart_search/activity.py` |
 | Skill 安装与维护 | `src/smart_search/skill_installer.py`、`src/smart_search/skill_maintenance.py` |
-| Skill 正文 | `skills/smart-search-cli/`；打包副本在 `src/smart_search/assets/skills/smart-search-cli/`，`npm run check:skill-parity` 校验两份一致 |
-| npm 启动器与平台包 | `npm/bin/smart-search.js`、`package.json` |
-| 桌面 App | `desktop/windows/`、`desktop/macos/` |
-| 打包、签名与发布 | `desktop/scripts/`、`.github/workflows/` |
+| Skill 正文 | `skills/smart-search-cli/`；打包副本在 `src/smart_search/assets/skills/smart-search-cli/`，两份保持一致 |
+| 运行时构建 | `packages/smart-search-dsh/scripts/build-runtime.mjs`、`desktop/scripts/build_backend.py` |
+| CI | `.github/workflows/ci.yml` |
 | DSH 插件包（实验性） | `packages/smart-search-dsh/` |
-| 测试 | `tests/`、`desktop/tests/` |
-| 开发命令 | `mise.toml`、`package.json`、`pyproject.toml` |
+| 测试 | `tests/` |
+| 开发命令 | `mise.toml`、`pyproject.toml` |

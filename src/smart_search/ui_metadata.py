@@ -604,8 +604,8 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
     # ---- diagnostics -------------------------------------------------------
     _f(key="SMART_SEARCH_LANGUAGE", section="diagnostics", tier="advanced", kind="enum",
        label_zh="CLI 语言", label_en="CLI language", choices=("auto", "zh", "en"), default="auto",
-       help_zh="独立 CLI 的语言偏好；App 界面语言在设置中单独选择。",
-       help_en="Language for the independent CLI. Choose the App language separately in its settings."),
+       help_zh="CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。",
+       help_en="Language for the CLI interface and output; override per call with --lang."),
     _f(key="SMART_SEARCH_DEBUG", section="diagnostics", tier="advanced", kind="bool",
        help_zh="输出更多排错信息；仅排查问题时开启，不会自动验证 API Key。",
        help_en="Enable extra troubleshooting output. Use when diagnosing a problem; this does not validate API keys.",

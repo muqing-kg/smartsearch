@@ -2,15 +2,15 @@
 
 # 配置指南
 
-全部可保存键的用途、取值和默认值见[全部配置项](configuration-reference.md)。普通使用可先按 [App 配置步骤](app.md)操作。
+全部可保存键的用途、取值和默认值见[全部配置项](configuration-reference.md)。普通使用可先按 [CLI 使用指南](cli.md)操作。
 
 ## 配置优先级和本地偏好
 
 环境变量覆盖已保存值，命令中的单次参数覆盖对应设置。`config set KEY VALUE` 使用现有的原子写入保存配置，不会移除环境变量覆盖。诊断输出会掩码显示密钥；隔离测试请使用单独配置目录，不改生产 Key。
 
-`SMART_SEARCH_LANGUAGE` 接受 `auto`、`zh`、`en`，也兼容 `zh-CN` 等形式。CLI 的 `--lang` 优先于环境变量和保存偏好，见 [CLI 语言和脚本调用](cli.md#语言和脚本调用)。App 的选择另存在 App 设置里，两者都不改变查询或来源的语言。
+`SMART_SEARCH_LANGUAGE` 接受 `auto`、`zh`、`en`，也兼容 `zh-CN` 等形式。CLI 的 `--lang` 优先于环境变量和保存偏好，见 [CLI 语言和脚本调用](cli.md#语言和脚本调用)。它不改变查询或来源的语言。
 
-运行时还识别只从环境读取的变量：`SMART_SEARCH_CONFIG_DIR` 选择配置目录；`SMART_SEARCH_PYTHON` 只在 App 安装或修复较早发布、未内置运行环境的 npm 包时使用；`LC_ALL`、`LC_MESSAGES` 和 `LANG` 提供 CLI 自动语言。这些不是可保存的服务商键。当前 npm 包自带运行环境并会忽略 `SMART_SEARCH_PYTHON`。
+运行时还识别只从环境读取的变量：`SMART_SEARCH_CONFIG_DIR` 选择配置目录；`LC_ALL`、`LC_MESSAGES` 和 `LANG` 提供 CLI 自动语言。这些不是可保存的服务商键。
 
 ## 服务商、Key 与配置
 

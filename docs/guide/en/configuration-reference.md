@@ -125,7 +125,7 @@ Generated from current configuration metadata. Active keys appear below. Retired
 
 | Key | Purpose and conditions | Type / values | Default |
 | --- | --- | --- | --- |
-| `SMART_SEARCH_LANGUAGE` | Language for the independent CLI. Choose the App language separately in its settings. | `auto, zh, en` | `auto` |
+| `SMART_SEARCH_LANGUAGE` | Language for the CLI interface and output; override per call with --lang. | `auto, zh, en` | `auto` |
 | `SMART_SEARCH_DEBUG` | Enable extra troubleshooting output. Use when diagnosing a problem; this does not validate API keys. | `bool` | `false` |
 | `SMART_SEARCH_LOG_LEVEL` | Log verbosity: DEBUG, INFO, WARNING or ERROR. INFO is suitable for normal use. | `text` | `INFO` |
 | `SMART_SEARCH_LOG_DIR` | Directory used when file logging is enabled. Absolute paths are allowed; relative paths use the configuration file directory. | `text` | `logs` |

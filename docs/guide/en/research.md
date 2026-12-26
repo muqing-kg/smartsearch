@@ -45,4 +45,4 @@ Deep Research is not a fixed topic recipe system. Plans expose `intent_signals`,
 
 AnySearch and Sciverse are not part of the `web_search` fallback and are not required by the `standard` minimum profile. Sciverse is not `docs_search` and remains explicit-only. AnySearch can be selected for a supported vertical question when configured.
 
-Explicit cancellation stops pending work and returns `error_type=cancelled` with completed content, sources, citations, and `partial_success`. App task status remains cancelled; partial evidence is also saved in the research report.
+Explicit cancellation stops pending work and returns `error_type=cancelled` with completed content, sources, citations, and `partial_success`. Partial evidence is also saved in the research report.

@@ -270,13 +270,11 @@ def test_deep_research_guide_documents_capability_orchestration():
 def test_readme_language_split_and_provider_links_are_documented():
     readme = _guide_text("en")
     readme_zh = _guide_text("zh-CN")
-    package_json = (ROOT / "package.json").read_text(encoding="utf-8")
 
     assert "[简体中文](README.zh-CN.md) | English" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert "简体中文 | [English](README.md)" in (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
     assert "## 中文" not in readme
     assert "## English" not in readme
-    assert "README.zh-CN.md" in package_json
 
     provider_markers = [
         "https://platform.openai.com/docs",

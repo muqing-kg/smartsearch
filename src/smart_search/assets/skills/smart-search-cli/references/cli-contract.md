@@ -18,4 +18,4 @@ This compatibility entrypoint no longer stores the full CLI contract. Read the f
 - Need setup, API keys, config paths, skill update behavior, provider endpoint flags, the `smart-search ui` config page, or per-provider key testing: read `setup-config.md`.
 - Need deep search, deep research, multi-source verification, serious review, or selection/comparison research: read `deep-research-mode.md`.
 - Need timeout recovery, saved evidence files, or source-first fallback examples: read `command-patterns.md`.
-- Need release, npm/mise packaged install, or regression expectations: read `regression-release.md`.
+- Need release or regression expectations: read `regression-release.md`.

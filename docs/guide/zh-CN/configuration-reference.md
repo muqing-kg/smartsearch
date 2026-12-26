@@ -125,7 +125,7 @@
 
 | 配置键 | 用途及条件 | 类型 / 取值 | 默认值 |
 | --- | --- | --- | --- |
-| `SMART_SEARCH_LANGUAGE` | 独立 CLI 的语言偏好；App 界面语言在设置中单独选择。 | `auto, zh, en` | `auto` |
+| `SMART_SEARCH_LANGUAGE` | CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。 | `auto, zh, en` | `auto` |
 | `SMART_SEARCH_DEBUG` | 输出更多排错信息；仅排查问题时开启，不会自动验证 API Key。 | `bool` | `false` |
 | `SMART_SEARCH_LOG_LEVEL` | 日志详细程度：DEBUG、INFO、WARNING、ERROR。默认 INFO 适合日常使用。 | `text` | `INFO` |
 | `SMART_SEARCH_LOG_DIR` | 启用写日志文件时使用的目录；可填绝对路径，相对路径相对于配置文件所在目录。 | `text` | `logs` |

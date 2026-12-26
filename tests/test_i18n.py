@@ -162,7 +162,6 @@ def test_catalog_coverage_placeholders_and_packaged_resource_parity():
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"tr", "source_message"} and node.args:
-                source = node.args[0]
-                if isinstance(source, ast.Constant) and isinstance(source.value, str) and source.value.strip():
-                    assert source.value in catalog, (path.name, source.lineno, source.value)
-    assert (ROOT / "src/smart_search/assets/i18n/messages.json").read_bytes() == (ROOT / "desktop/macos/Sources/SmartSearchDesktop/Localization.json").read_bytes()
+                    source = node.args[0]
+                    if isinstance(source, ast.Constant) and isinstance(source.value, str) and source.value.strip():
+                        assert source.value in catalog, (path.name, source.lineno, source.value)

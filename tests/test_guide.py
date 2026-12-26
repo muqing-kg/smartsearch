@@ -21,7 +21,7 @@ def test_reference_pages_match_current_commands_and_configuration():
 def test_bilingual_guide_links_resolve_in_the_distribution_source():
     guide = ROOT / "docs/guide"
     assert {p.name for p in (guide / "en").glob("*.md")} == {p.name for p in (guide / "zh-CN").glob("*.md")}
-    pages = [ROOT / "README.md", ROOT / "README.zh-CN.md", ROOT / "docs/desktop.md", *guide.rglob("*.md")]
+    pages = [ROOT / "README.md", ROOT / "README.zh-CN.md", *guide.rglob("*.md")]
     for page in pages:
         for target in re.findall(r"\]\(([^\s)]+)\)", page.read_text(encoding="utf-8")):
             url = urlsplit(target)

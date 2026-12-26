@@ -263,7 +263,10 @@ def main() -> int:
 
     # _get_version already prefers this fixed path over versioned dist-info
     # directories that a previous Windows installation may have left behind.
-    (bundle_directory / "package.json").write_bytes((REPOSITORY_ROOT / "package.json").read_bytes())
+    (bundle_directory / "package.json").write_text(
+        json.dumps({"name": "@muqing-kg/smart-search", "version": project_version}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     packaged_assets = find_packaged_assets(bundle_directory)
     metadata_directory = find_package_metadata(bundle_directory)
     remove_installation_metadata(metadata_directory)

@@ -6,7 +6,7 @@ All commands, aliases, nested subcommands and options are listed in the [complet
 
 ## Language and scripting
 
-The CLI uses the system language by default: Chinese for a Chinese locale, English otherwise. It has its own saved preference, independent of the App.
+The CLI uses the system language by default: Chinese for a Chinese locale, English otherwise. It has its own saved preference.
 
 ```sh
 smart-search config set SMART_SEARCH_LANGUAGE en
@@ -15,7 +15,7 @@ smart-search config list --lang en
 smart-search config set SMART_SEARCH_LANGUAGE auto
 ```
 
-`--lang auto|zh|en` works before or after the command, including nested subcommands and help. `zh-CN` and `en-US` are accepted. Text after `--` is literal and is not interpreted as a language flag. Priority is the one-call flag, `SMART_SEARCH_LANGUAGE` environment variable, the current configuration file, then the system locale. A one-call flag does not write configuration. App language changes do not change any of these settings. Invalid explicit values fail with exit code `2`; an unreadable saved preference falls back to the system language with a warning on stderr.
+`--lang auto|zh|en` works before or after the command, including nested subcommands and help. `zh-CN` and `en-US` are accepted. Text after `--` is literal and is not interpreted as a language flag. Priority is the one-call flag, `SMART_SEARCH_LANGUAGE` environment variable, the current configuration file, then the system locale. A one-call flag does not write configuration. Invalid explicit values fail with exit code `2`; an unreadable saved preference falls back to the system language with a warning on stderr.
 
 Help, prompts and tool-owned status/error text follow the selected language. Command names, flags, JSON keys/enums, provider/model IDs, input queries and source/answer text stay unchanged. External logs remain in their original language. Use `--format json` for scripts; diagnostic warnings go to stderr. `--version` keeps its language-independent format.
 
@@ -31,37 +31,17 @@ Read `ok`, `partial_success`, status and evidence fields as well as the exit cod
 
 ## CLI installation
 
-Stable channel:
+Install from source with uv:
 
-```powershell
-npm install -g @muqing-kg/smart-search@latest
-smart-search --version
-smart-search setup
-```
-
-Test channel:
-
-```powershell
-npm install -g @muqing-kg/smart-search@next
-smart-search --version
-```
-
-The new npm package selects a self-contained CLI for your OS and CPU. Python and its dependencies are bundled at release time. Installation and first launch do not find, download or configure user Python. The launcher isolates Python, virtualenv, Conda and PyInstaller environment variables.
-
-The npm package bundles its runtime and does not use local Python, virtual environments, or Conda. If you prefer uv, install from source:
 ```sh
 uv tool install git+https://github.com/muqing-kg/smartsearch.git
 ```
-To pin the Python version, append `--python 3.13` to the install command; uv downloads that version independently of your local embedded Python.
-Upgrade with `uv tool upgrade smart-search`. This installation bypasses npm and is not managed by the App's CLI update entry.
+To pin the Python version, append `--python 3.13` to the install command.
+Upgrade with `uv tool upgrade smart-search`.
 
 Prerequisites:
 
-- Node.js 18+ / npm.
-- macOS, Windows or Linux on x64 / arm64. Linux requires glibc 2.35+; Alpine/musl is unsupported.
-- Keep npm optional dependencies enabled; do not use `--omit=optional`. `--ignore-scripts` is supported.
-
-Published npm 0.1.24 and earlier still use the Python setup flow. This behavior takes effect with the new binary npm release.
+- Python 3.10 or later (uv manages the interpreter if needed).
 
 ## CLI quick start
 

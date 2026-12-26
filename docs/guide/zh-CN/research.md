@@ -45,4 +45,4 @@ Deep Research 不是固定题材配方。计划包含 `intent_signals`、`decomp
 
 AnySearch 和 Sciverse 不进入 `web_search` 兜底链，也不是 `standard` 最低配置要求。Sciverse 不是 `docs_search`，保持显式调用；AnySearch 配置后可用于合适的垂直问题。
 
-显式取消会终止未完成工作，并返回 `error_type=cancelled`，保留已完成内容、来源、引用和 `partial_success`。App 任务状态仍为已取消，部分证据也会写入研究报告。
+显式取消会终止未完成工作，并返回 `error_type=cancelled`，保留已完成内容、来源、引用和 `partial_success`。部分证据也会写入研究报告。

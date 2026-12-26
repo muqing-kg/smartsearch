@@ -3999,9 +3999,9 @@
     "Language / 语言",
     "Language / 语言"
   ],
-  "Language for the independent CLI. Choose the App language separately in its settings.": [
-    "独立 CLI 的语言偏好；App 界面语言在设置中单独选择。",
-    "Language for the independent CLI. Choose the App language separately in its settings."
+  "Language for the CLI interface and output; override per call with --lang.": [
+    "CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。",
+    "Language for the CLI interface and output; override per call with --lang."
   ],
   "Language must be auto, zh, or en.": [
     "语言必须为 auto、zh 或 en。",
@@ -13319,9 +13319,9 @@
     "独立 CLI 的版本读回不一致。",
     "The independent CLI version readback does not match."
   ],
-  "独立 CLI 的语言偏好；App 界面语言在设置中单独选择。": [
-    "独立 CLI 的语言偏好；App 界面语言在设置中单独选择。",
-    "Language for the independent CLI. Choose the App language separately in its settings."
+  "CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。": [
+    "CLI 界面与输出使用的语言；也可以用 --lang 单次覆盖。",
+    "Language for the CLI interface and output; override per call with --lang."
   ],
   "独立 CLI 目录已有不同的 Node，请核对后重新检测；未覆盖。": [
     "独立 CLI 目录已有不同的 Node，请核对后重新检测；未覆盖。",

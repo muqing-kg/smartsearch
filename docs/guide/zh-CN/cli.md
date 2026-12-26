@@ -6,7 +6,7 @@
 
 ## 语言和脚本调用
 
-CLI 默认跟随系统 locale，中文环境使用简体中文，其他环境使用英文。CLI 的保存偏好与 App 分开。
+CLI 默认跟随系统 locale，中文环境使用简体中文，其他环境使用英文。CLI 单独保存语言偏好。
 
 ```sh
 smart-search config set SMART_SEARCH_LANGUAGE zh
@@ -15,7 +15,7 @@ smart-search config list --lang zh
 smart-search config set SMART_SEARCH_LANGUAGE auto
 ```
 
-`--lang auto|zh|en` 可放在命令前或后，也适用于多级子命令及帮助；兼容 `zh-CN` 和 `en-US`。`--` 之后的文字按原始参数处理。优先级依次为单次参数、`SMART_SEARCH_LANGUAGE` 环境变量、当前配置文件和系统 locale。单次参数不写配置，App 的语言选择也不改变这些设置。无效的显式值返回退出码 `2`；保存的偏好无法读取时回退系统语言，并在 stderr 提示。
+`--lang auto|zh|en` 可放在命令前或后，也适用于多级子命令及帮助；兼容 `zh-CN` 和 `en-US`。`--` 之后的文字按原始参数处理。优先级依次为单次参数、`SMART_SEARCH_LANGUAGE` 环境变量、当前配置文件和系统 locale。单次参数不写配置。无效的显式值返回退出码 `2`；保存的偏好无法读取时回退系统语言，并在 stderr 提示。
 
 帮助、向导和本工具的状态/错误说明使用所选语言。命令名、参数名和 JSON 字段/枚举保持不变，服务商/模型 ID、输入问题、回答与来源原文也不翻译。第三方日志保留原语言。脚本使用 `--format json`，诊断警告进入 stderr；`--version` 的格式不受语言影响。
 
@@ -31,37 +31,17 @@ smart-search config set SMART_SEARCH_LANGUAGE auto
 
 ## CLI 安装
 
-稳定版：
+用 uv 从源码安装：
 
-```powershell
-npm install -g @muqing-kg/smart-search@latest
-smart-search --version
-smart-search setup
-```
-
-测试版：
-
-```powershell
-npm install -g @muqing-kg/smart-search@next
-smart-search --version
-```
-
-新版 npm 包按操作系统和 CPU 架构安装自带运行时的 CLI。Python 解释器和依赖已在发布时打包；安装或首次运行不会寻找、下载或配置用户 Python。CLI 启动时隔离 Python、venv、Conda 和 PyInstaller 环境变量。
-
-npm 包自带运行环境，不使用本机 Python、虚拟环境或 Conda。偏好 uv 的用户可从源码安装：
 ```sh
 uv tool install git+https://github.com/muqing-kg/smartsearch.git
 ```
-需要固定 Python 版本时，在安装命令后加 `--python 3.13`；uv 会自行下载该版本，与本机嵌入式 Python 无关。
-升级使用 `uv tool upgrade smart-search`。这种方式不经过 npm，App 的 CLI 更新入口不会管理它。
+需要固定 Python 版本时，在安装命令后加 `--python 3.13`。
+升级使用 `uv tool upgrade smart-search`。
 
 前置条件：
 
-- 已安装 Node.js 18+ / npm。
-- macOS、Windows、Linux 的 x64 / arm64 平台。Linux 需要 glibc 2.35+，不支持 Alpine/musl。
-- npm 安装时保留 optional dependencies（不要使用 `--omit=optional`）。允许 `--ignore-scripts`，无需执行安装脚本。
-
-旧的 0.1.24 及更早 npm 包仍使用 Python 安装流程；上述方式在新的二进制 npm 版本发布后生效。
+- Python 3.10 或更高版本（需要时由 uv 管理解释器）。
 
 ## CLI 快速开始
 

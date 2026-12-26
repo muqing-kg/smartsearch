@@ -2,15 +2,15 @@
 
 # Configuration guide
 
-Every saved key, its purpose, accepted values and default is in [All configuration keys](configuration-reference.md). For ordinary use, start with the [App setup steps](app.md).
+Every saved key, its purpose, accepted values and default is in [All configuration keys](configuration-reference.md). For ordinary use, start with the [CLI guide](cli.md).
 
 ## Precedence and local preferences
 
 Environment variables override saved values; a command's explicit per-call option overrides its matching setting. `config set KEY VALUE` saves a value using the existing atomic configuration write. It does not remove an environment override. Keys are masked in diagnostic output. Use a separate configuration directory for isolated tests rather than changing production keys.
 
-`SMART_SEARCH_LANGUAGE` accepts `auto`, `zh`, `en` and compatible locale forms such as `zh-CN`. The CLI flag `--lang` takes priority over the environment and saved preference. See [CLI language and scripting](cli.md#language-and-scripting). App language is saved separately in App settings. Neither choice changes query or source languages.
+`SMART_SEARCH_LANGUAGE` accepts `auto`, `zh`, `en` and compatible locale forms such as `zh-CN`. The CLI flag `--lang` takes priority over the environment and saved preference. See [CLI language and scripting](cli.md#language-and-scripting). It does not change query or source languages.
 
-The runtime also recognizes environment-only inputs: `SMART_SEARCH_CONFIG_DIR` selects the configuration directory; `SMART_SEARCH_PYTHON` is used only when the App installs or repairs older npm packages without a bundled runtime; `LC_ALL`, `LC_MESSAGES` and `LANG` supply the CLI's automatic locale. They are not saved provider keys. Current npm packages bundle their runtime and ignore `SMART_SEARCH_PYTHON`.
+The runtime also recognizes environment-only inputs: `SMART_SEARCH_CONFIG_DIR` selects the configuration directory; `LC_ALL`, `LC_MESSAGES` and `LANG` supply the CLI's automatic locale. They are not saved provider keys.
 
 ## Providers, keys and configuration
 
