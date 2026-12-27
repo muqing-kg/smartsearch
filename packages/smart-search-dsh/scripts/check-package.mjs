@@ -39,8 +39,10 @@ function runNpm(args) {
 }
 
 const packed = JSON.parse(runNpm(['pack', '--dry-run', '--json']))
-assert.equal(packed.length, 1, 'npm pack must produce one archive description')
-const archivePaths = new Set(packed[0].files.map((file) => file.path))
+// npm 12 reports the same archive description keyed by package name.
+const archives = Array.isArray(packed) ? packed : Object.values(packed)
+assert.equal(archives.length, 1, 'npm pack must produce one archive description')
+const archivePaths = new Set(archives[0].files.map((file) => file.path))
 const requiredPaths = [
   'LICENSE',
   'README.md',
