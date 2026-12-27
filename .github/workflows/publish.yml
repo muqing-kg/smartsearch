@@ -1,0 +1,32 @@
+name: Publish plugin
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - run: pip install -e ".[build]"
+      - run: npm install -g npm@latest
+      - run: npm install --no-audit --no-fund
+        working-directory: packages/smart-search-dsh
+      - run: npm run build:runtime
+        working-directory: packages/smart-search-dsh
+      - run: npm run check:package
+        working-directory: packages/smart-search-dsh
+      - run: npm publish --provenance --access public
+        working-directory: packages/smart-search-dsh
