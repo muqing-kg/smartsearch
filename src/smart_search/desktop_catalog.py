@@ -181,12 +181,14 @@ def command_arguments(command: str, arguments: list[str]) -> list[str]:
         elif not positional_only and token.startswith("-"):
             flag, separator, attached = token.partition("=")
             action = actions.get(flag)
-            if action is not None and flag not in allowed:
-                raise ValueError(tr("该命令不支持此选项。"))
             if action is None:
+                if token != "-":
+                    raise ValueError(tr("该命令不支持此选项。"))
                 positionals.append(token)
                 index += 1
                 continue
+            if flag not in allowed:
+                raise ValueError(tr("该命令不支持此选项。"))
             takes_value = action.nargs != 0 and not isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction))
             if not takes_value:
                 if separator:
@@ -194,19 +196,28 @@ def command_arguments(command: str, arguments: list[str]) -> list[str]:
                 accepted.append(flag)
             elif action.nargs in {"+", "*"} and not separator:
                 values = []
-                while index + 1 < len(arguments) and not arguments[index + 1].startswith("-"):
+                while index + 1 < len(arguments) and not arguments[index + 1].startswith("--"):
                     index += 1
                     values.append(arguments[index])
                 if action.nargs == "+" and not values:
                     raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
-                accepted.append(flag)
-                accepted.extend(values)
+                dashed = [value for value in values if value.startswith("-")]
+                if len(dashed) > 1 or (dashed and len(values) > 1):
+                    # Repeated --flag=value collapses for a store action, so
+                    # multiple dash-leading values cannot be passed honestly.
+                    raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
+                if dashed:
+                    accepted.append(f"{flag}={values[0]}")
+                    accepted.extend(values[1:])
+                else:
+                    accepted.append(flag)
+                    accepted.extend(values)
             else:
                 if separator:
                     value = attached
                 else:
                     index += 1
-                    if index >= len(arguments):
+                    if index >= len(arguments) or arguments[index].startswith("--"):
                         raise ValueError(tr("参数无效，请检查必填项和参数范围。"))
                     value = arguments[index]
                 accepted.append(f"{flag}={value}")

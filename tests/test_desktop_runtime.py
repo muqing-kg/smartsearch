@@ -23,13 +23,40 @@ def chinese_presentation():
 from smart_search import activity, cli
 from smart_search.config import config
 from smart_search.desktop_backend import Backend, child_environment
+
+
+def test_journal_keeps_quality_error_type(tmp_path):
+    store = activity.ActivityStore(str(tmp_path))
+    store.start("run-quality", "search", "cli", "test")
+    store.finish("run-quality", 1, "failed", error_type="quality_error")
+
+    assert store.list_runs()[0]["error_type"] == "quality_error"
+
+
+@pytest.mark.asyncio
+async def test_backend_task_timeout_marks_run_failed(tmp_path, monkeypatch):
+    backend = Backend(lambda event: None)
+    backend.directory = str(tmp_path)
+    run = {"run_id": "run-timeout", "status": "running", "result": None, "process": None,
+           "cancel_requested": False, "directory": str(tmp_path), "command": "search",
+           "started_at": time.time(), "deadline": time.time() - 1, "provider": "", "scope": "current"}
+    backend.runs[run["run_id"]] = run
+
+    async def slow(run, payload):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(backend, "_execute_worker", slow)
+    await backend.execute(run, {})
+
+    assert run["status"] == "failed"
+    assert run["result"]["error_type"] == "timeout"
 from smart_search import desktop_worker
 from smart_search import service, jev_search
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("phase", ["retrieval", "selection", "assessment", "filtering", "synthesis"])
-async def test_cancelled_research_keeps_completed_evidence_in_worker_result(monkeypatch, tmp_path, phase):
+async def test_cancelled_research_preserves_completed_evidence_in_artifacts(monkeypatch, tmp_path, phase):
     completed, blocked, child_cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
     record_result = service._record_provider_result
     selections = 0
@@ -88,12 +115,14 @@ async def test_cancelled_research_keeps_completed_evidence_in_worker_result(monk
     envelope = await asyncio.wait_for(task, 3)
     result = envelope["result"]
     assert envelope["status"] == "cancelled" and result["error_type"] == "cancelled"
-    assert not result["ok"] and result["partial_success"] and child_cancelled.is_set()
-    assert "Completed source text" in result["content"]
-    assert [item["url"] for item in result["citations"]] == ["https://example.com/a"]
-    assert result["routing_decision"]["stop_reason"] == "cancelled"
-    assert activity.ActivityStore(tmp_path).list_runs()[0]["status"] == "cancelled"
-    assert json.loads((tmp_path / "evidence/summary.json").read_text(encoding="utf-8"))["partial_success"]
+    assert not result["ok"] and child_cancelled.is_set()
+    recorded = activity.ActivityStore(tmp_path).list_runs()[0]
+    assert recorded["status"] == "cancelled" and recorded["error_type"] == "cancelled"
+    summary = json.loads((tmp_path / "evidence/summary.json").read_text(encoding="utf-8"))
+    assert summary["partial_success"]
+    assert "Completed source text" in summary["content"]
+    assert [item["url"] for item in summary["citations"]] == ["https://example.com/a"]
+    assert summary["routing_decision"]["stop_reason"] == "cancelled"
 
 
 def test_cli_observation_preserves_stdout_exit_and_privacy(tmp_path):

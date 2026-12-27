@@ -24,6 +24,7 @@ from .ui_metadata import CONFIG_FIELDS
 PROTOCOL_VERSION = 1
 MAX_LINE = 2 * 1024 * 1024
 RELEASE_URL = "https://github.com/muqing-kg/smartsearch/releases"
+RUN_TIMEOUT_SECONDS = 1800
 
 
 def engine_command(*arguments):
@@ -62,13 +63,15 @@ class Backend:
     def activity(self, params=None):
         params = params or {}
         directories = params.get("directories", [self.directory])
-        if not isinstance(directories, list) or len(directories) > 20:
+        if not isinstance(directories, list):
+            raise ValueError(tr('最多可观察 20 个明确选择的配置目录。'))
+        directories = list(dict.fromkeys(absolute_directory(value) for value in directories))
+        if len(directories) > 20:
             raise ValueError(tr('最多可观察 20 个明确选择的配置目录。'))
         limit = params.get("limit", 100)
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError(tr('limit 必须介于 1 与 1000。'))
         runs, errors, enabled = [], [], True
-        directories = list(dict.fromkeys(absolute_directory(value) for value in directories))
         for directory in directories:
             try:
                 store = ActivityStore(directory)
@@ -78,7 +81,8 @@ class Backend:
             except (OSError, ValueError, sqlite3.Error):
                 errors.append({"config_dir": directory, "error": tr('活动记录不可读，当前状态未知。')})
         by_id = {row["run_id"]: row for row in runs}
-        for run in self.runs.values():
+        # Copy before iterating: activity() runs off the event loop while start() edits self.runs.
+        for run in list(self.runs.values()):
             if run["directory"] not in directories or run.get("history_cleared") or time.time() - run.get("finished_at", time.time()) > RETENTION_SECONDS:
                 continue
             row = by_id.get(run["run_id"])
@@ -112,7 +116,7 @@ class Backend:
                     is_default_config_dir=config._same_config_dir(Path(self.directory), default_directory),
                     commands=command_catalog(), activity=self.activity(), language=self.language)
         checks = {}
-        for run in sorted(self.runs.values(), key=lambda item: item.get("finished_at", 0)):
+        for run in sorted(list(self.runs.values()), key=lambda item: item.get("finished_at", 0)):
             if run["command"] != "provider.test" or run["directory"] != self.directory or not run.get("finished_at"):
                 continue
             result = run["result"] or {}
@@ -145,14 +149,18 @@ class Backend:
         elif method == "provider.test":
             if params.get("provider") not in service.PROBE_KIND:
                 raise ValueError(tr('未知服务商。'))
-            overrides = params.get("overrides", {})
-            if not isinstance(overrides, dict) or any(not isinstance(v, str) for v in overrides.values()):
+            raw_overrides = params.get("overrides", {})
+            if not isinstance(raw_overrides, dict) or any(not isinstance(v, str) for v in raw_overrides.values()):
                 raise ValueError(tr('overrides 必须是字符串键值对象。'))
-            for key, value in overrides.items():
-                if key not in config._CONFIG_KEYS:
+            overrides = {}
+            for key, value in raw_overrides.items():
+                if not isinstance(key, str) or key.strip().upper() not in config._CONFIG_KEYS:
                     raise ValueError(tr('未知配置键。'))
+                normalized = key.strip().upper()
                 if value:
-                    config._validate_config_value(key, value)
+                    config._validate_config_value(normalized, value)
+                overrides[normalized] = value
+            params = {**params, "overrides": overrides}
         values = config.effective_values(masked=False)
         if method == "provider.test":
             values.update(params.get("overrides", {}))
@@ -162,6 +170,7 @@ class Backend:
                    "language": self.language}
         run = {"run_id": run_id, "status": "running", "result": None, "process": None, "cancel_requested": False,
                "directory": self.directory, "command": command, "started_at": time.time(),
+               "deadline": time.time() + RUN_TIMEOUT_SECONDS,
                "provider": params.get("provider", "") if method == "provider.test" else "",
                "scope": "draft" if params.get("overrides") else "current"}
         self.runs[run_id] = run
@@ -174,33 +183,22 @@ class Backend:
 
     async def execute(self, run, payload):
         try:
-            process = await asyncio.create_subprocess_exec(*engine_command("--desktop-worker"),
-                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-                env=child_environment(payload["config_dir"]),
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
-            run["process"] = process
-            process.stdin.write((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
-            await process.stdin.drain()
+            await asyncio.wait_for(self._execute_worker(run, payload), max(0.0, run["deadline"] - time.time()))
+        except asyncio.TimeoutError:
             if run["cancel_requested"]:
-                process.stdin.write(b'{"cancel":true}\n')
-                await process.stdin.drain()
-            chunks, size = [], 0
-            while chunk := await process.stdout.read(65536):
-                size += len(chunk)
-                if size > 32 * 1024 * 1024:
-                    process.kill()
-                    raise ValueError(tr('结果超过 32 MiB；请缩小请求或选择输出文件。'))
-                chunks.append(chunk)
-            output = b"".join(chunks)
-            await process.wait()
-            if not output or process.returncode:
-                raise ValueError(tr('任务进程已中断。'))
-            envelope = json.loads(output)
-            run.update(status=envelope["status"], result=envelope["result"])
-        except (Exception, asyncio.CancelledError):
-            run.update(status="cancelled" if run["cancel_requested"] else "failed",
-                       result={"ok": False, "error_type": "cancelled" if run["cancel_requested"] else "runtime_error",
-                               "error": tr('任务已取消。') if run["cancel_requested"] else tr('任务进程中断或响应无效。')})
+                run.update(status="cancelled",
+                           result={"ok": False, "error_type": "cancelled", "error": tr('任务已取消。')})
+            else:
+                run.update(status="failed", result={"ok": False, "error_type": "timeout",
+                                                     "error": tr('任务运行超时，已终止。')})
+        except (Exception, asyncio.CancelledError) as error:
+            if run["cancel_requested"]:
+                run.update(status="cancelled",
+                           result={"ok": False, "error_type": "cancelled", "error": tr('任务已取消。')})
+            else:
+                run.update(status="failed",
+                           result={"ok": False, "error_type": "runtime_error",
+                                   "error": str(error) if isinstance(error, ValueError) else tr('任务进程中断或响应无效。')})
         finally:
             run["finished_at"] = time.time()
             process = run["process"]
@@ -209,8 +207,38 @@ class Backend:
                 await process.wait()
             with contextlib.suppress(Exception):
                 ActivityStore(run["directory"]).finish(run["run_id"], 0 if run["status"] == "finished" else 5, run["status"],
-                                                     error_type=run["result"].get("error_type", ""))
+                                                     error_type=(run["result"] or {}).get("error_type", ""))
             self.event("run", self.run_result(run["run_id"]))
+
+    async def _execute_worker(self, run, payload):
+        process = await asyncio.create_subprocess_exec(*engine_command("--desktop-worker"),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            env=child_environment(payload["config_dir"]),
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        run["process"] = process
+        process.stdin.write((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+        await process.stdin.drain()
+        if run["cancel_requested"]:
+            process.stdin.write(b'{"cancel":true}\n')
+            await process.stdin.drain()
+        chunks, size = [], 0
+        while chunk := await process.stdout.read(65536):
+            size += len(chunk)
+            if size > 32 * 1024 * 1024:
+                process.kill()
+                raise ValueError(tr('结果超过 32 MiB；请缩小请求或选择输出文件。'))
+            chunks.append(chunk)
+        output = b"".join(chunks)
+        await process.wait()
+        if not output or process.returncode:
+            raise ValueError(tr('任务进程已中断。'))
+        try:
+            envelope = json.loads(output)
+        except ValueError as error:
+            raise ValueError(tr('任务进程中断或响应无效。')) from error
+        if not isinstance(envelope, dict) or "status" not in envelope or "result" not in envelope:
+            raise ValueError(tr('任务进程中断或响应无效。'))
+        run.update(status=envelope["status"], result=envelope["result"])
 
     def run_result(self, run_id):
         if run_id not in self.runs:
@@ -239,6 +267,8 @@ class Backend:
             process = run["process"]
             if process is not None and process.returncode is None:
                 process.kill()
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(process.wait(), 2)
 
     async def close(self):
         self.stopping = True
@@ -259,60 +289,64 @@ class Backend:
         if method == "initialize":
             if type(params.get("protocol_version")) is not int or params["protocol_version"] != PROTOCOL_VERSION:
                 raise ValueError(tr('插件与引擎协议版本不兼容，请更新插件或引擎。'))
-            self.directory = absolute_directory(params["config_dir"]) if params.get("config_dir") else str(config.config_file.parent)
+            self.directory = absolute_directory(params.get("config_dir") or str(config.config_file.parent))
             self.initialized = True
             self.include_config_secrets = params.get("include_config_secrets") is True
         if not self.initialized:
             raise ValueError(tr('请先完成协议版本握手。'))
-        with config.snapshot(directory=self.directory):
-            if method in {"initialize", "get_state"}:
-                return self.state()
-            if method == "config.preview":
+        if method in {"initialize", "get_state"}:
+            with config.snapshot(directory=self.directory):
+                return await asyncio.to_thread(self.state)
+        if method == "config.preview":
+            with config.snapshot(directory=self.directory):
                 values = dict(params.get("set", {}))
                 values.update({key: "" for key in params.get("unset", [])})
                 return ui_api.preview({"values": values})
-            if method == "config.apply":
+        if method == "config.apply":
+            with config.snapshot(directory=self.directory):
                 if not isinstance(params.get("revision"), str):
                     raise ValueError(tr('保存必须带上当前配置 revision。'))
                 return ui_api.apply_config(params)
-            if method in {"run.start", "provider.test"}:
+        if method in {"run.start", "provider.test"}:
+            with config.snapshot(directory=self.directory):
                 return self.start(method, params)
-            if method == "run.result":
-                return self.run_result(params.get("run_id"))
-            if method == "run.cancel":
-                return await self.cancel(params.get("run_id"))
-            if method == "providers.reset":
+        if method == "providers.reset":
+            with config.snapshot(directory=self.directory):
                 return ui_api.reset_health(params)
-            if method == "activity.list":
-                return self.activity(params)
-            if method == "activity.details":
-                directory = absolute_directory(params.get("config_dir", self.directory))
-                run_id = str(params.get("run_id", ""))
-                own_run = self.runs.get(run_id)
-                try:
-                    details = ActivityStore(directory).details(run_id)
-                except (OSError, sqlite3.Error):
-                    if own_run is None:
-                        raise
-                    details = {"ok": False}
-                if not details["ok"] and own_run is not None and own_run["directory"] == directory:
-                    return {"ok": True, "run": self.run_metadata(own_run), "events": [], "events_truncated": False,
-                            "note": tr('这次任务的活动未持久记录，当前状态来自插件自有进程。')}
-                return details
-            if method == "activity.clear":
-                ActivityStore(self.directory).clear()
-                for run in self.runs.values():
-                    if run["directory"] == self.directory and run["status"] not in {"running", "cancelling"}:
-                        run["history_cleared"] = True
-                return {"ok": True}
-            if method == "activity.enabled":
-                if type(params.get("enabled")) is not bool:
-                    raise ValueError(tr('enabled 必须为布尔值。'))
-                ActivityStore(self.directory).set_enabled(params["enabled"])
-                return {"ok": True, "enabled": params["enabled"]}
-            if method == "shutdown":
-                await self.close()
-                return {"ok": True}
+        if method == "run.result":
+            return self.run_result(params.get("run_id"))
+        if method == "run.cancel":
+            return await self.cancel(params.get("run_id"))
+        if method == "activity.list":
+            return await asyncio.to_thread(self.activity, params)
+        if method == "activity.details":
+            directory = absolute_directory(params.get("config_dir", self.directory))
+            run_id = str(params.get("run_id", ""))
+            own_run = self.runs.get(run_id)
+            try:
+                details = ActivityStore(directory).details(run_id)
+            except (OSError, sqlite3.Error):
+                if own_run is None:
+                    raise
+                details = {"ok": False}
+            if not details["ok"] and own_run is not None and own_run["directory"] == directory:
+                return {"ok": True, "run": self.run_metadata(own_run), "events": [], "events_truncated": False,
+                        "note": tr('这次任务的活动未持久记录，当前状态来自插件自有进程。')}
+            return details
+        if method == "activity.clear":
+            ActivityStore(self.directory).clear()
+            for run in self.runs.values():
+                if run["directory"] == self.directory and run["status"] not in {"running", "cancelling"}:
+                    run["history_cleared"] = True
+            return {"ok": True}
+        if method == "activity.enabled":
+            if type(params.get("enabled")) is not bool:
+                raise ValueError(tr('enabled 必须为布尔值。'))
+            ActivityStore(self.directory).set_enabled(params["enabled"])
+            return {"ok": True, "enabled": params["enabled"]}
+        if method == "shutdown":
+            await self.close()
+            return {"ok": True}
         raise ValueError(tr('未知协议方法。'))
 
 
@@ -326,7 +360,11 @@ async def serve():
         while not backend.stopping:
             await asyncio.sleep(1)
             if backend.initialized:
-                backend.event("activity", backend.activity())
+                try:
+                    backend.event("activity", await asyncio.to_thread(backend.activity))
+                except Exception:
+                    # One bad scan must not stop the desktop polling loop.
+                    pass
 
     poller = asyncio.create_task(poll())
     try:
@@ -359,5 +397,8 @@ async def serve():
 
 
 def main():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     asyncio.run(serve())
     return 0

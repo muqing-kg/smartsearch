@@ -67,6 +67,8 @@ async def test_route_outputs_multiple_capabilities_for_url_verification(monkeypa
     ("lawn care tips", False, False),
     ("React useEffect cleanup", True, False),
     ("python3 asyncio", True, False),
+    ("Python 3.13 latest stable release version python.org", False, False),
+    ("Python docs latest release", True, False),
     ("Vue3 composition API", True, False),
     ("调用api接口超时", True, False),
     ("list of web frameworks", True, False),
@@ -119,3 +121,13 @@ def test_deep_planner_is_offline_with_remote_credentials(monkeypatch):
     assert result["ok"]
     assert result["intent_signals"]["docs_api_intent"]
     assert result["preflight"]["executed_by_deep_command"] is False
+
+
+@pytest.mark.parametrize("query", ["deliver the package", "concurrent programming", "recently updated"])
+def test_english_current_keywords_match_whole_words(query):
+    assert not service.build_rules_route(query, mode="rules").web_current_intent
+
+
+@pytest.mark.parametrize("query", ["latest NBA scores", "today in history", "live traffic"])
+def test_english_current_keywords_still_match_real_words(query):
+    assert service.build_rules_route(query, mode="rules").web_current_intent

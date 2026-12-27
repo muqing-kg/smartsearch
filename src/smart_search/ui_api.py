@@ -13,6 +13,7 @@ from .i18n import source_message
 
 from typing import Any
 import math
+import os
 
 from . import service
 from .config import config
@@ -118,10 +119,10 @@ def apply_config(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = {str(key).strip().upper(): "" if value is None else str(value) for key, value in set_values.items()}
     unset = [str(key).strip().upper() for key in unset_keys]
 
-    shadowed = sorted(
-        key for key in list(normalized) + unset
-        if key in config._CONFIG_KEYS and config.get_config_source(key) == "environment"
-    )
+    saved = config._load_config_file()
+    saved_strings = {key: str(value) for key, value in saved.items() if isinstance(value, str)}
+    _, env_sources = config._resolved_environment(saved_strings)
+    shadowed = sorted(key for key in list(normalized) + unset if env_sources.get(key) == "environment")
     if shadowed:
         return _parameter_error(
             source_message('These keys are set by environment variables, which win over the config file: {0}', ", ".join(shadowed)),
@@ -146,7 +147,9 @@ def preview(payload: dict[str, Any]) -> dict[str, Any]:
     with config.snapshot(merged):
         capability_status = service.get_capability_status()
         # The same minimum profile the overview reports, so a draft never "passes" differently.
-        minimum = service._minimum_profile_result(config.minimum_profile, capability_status)
+        minimum = service.validate_minimum_profile()
+    if minimum.get("error_type") == "parameter_error":
+        return _parameter_error(minimum["error"], capability_status=capability_status)
     return {
         "ok": True,
         "error_type": "",

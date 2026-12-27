@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { terminateChild } from './runner.js'
+import { createSpawnRequest, terminateChild } from './runner.js'
 
 const STATE_FIELDS = [
   'revision', 'values', 'saved_values', 'secret_presence', 'sources', 'resolved',
@@ -122,10 +122,18 @@ export class DesktopManager {
 
   async #start() {
     fs.mkdirSync(this.configDir, { recursive: true })
-    const child = spawn(this.executable, [...this.executableArgs, '--desktop-backend'], {
-      cwd: path.dirname(this.executable),
+    const request = createSpawnRequest(this.executable, [...this.executableArgs, '--desktop-backend'])
+    if (request.unsupportedShell) {
+      throw rpcError(
+        'CMD/BAT launchers are disabled. Configure a trusted executable or PowerShell 7 shim instead.',
+        'SMART_SEARCH_UNSUPPORTED_INPUT',
+      )
+    }
+    const child = spawn(request.file, request.args, {
+      cwd: request.cwd,
       windowsHide: true,
       shell: false,
+      windowsVerbatimArguments: request.windowsVerbatimArguments,
       stdio: ['pipe', 'pipe', 'ignore'],
     })
     this.child = child

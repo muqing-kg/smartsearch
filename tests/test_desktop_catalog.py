@@ -115,9 +115,38 @@ def test_tool_page_arguments_cannot_inject_render_or_output_options():
 
 
 def test_tool_page_arguments_preserve_hyphen_leading_positionals_as_values():
-    for query in ("-gravity", "--review"):
-        argv = command_arguments("context7-library", [query])
-        assert build_parser().parse_args(argv).name == query
+    with pytest.raises(ValueError):
+        command_arguments("context7-library", ["-gravity"])
+    argv = command_arguments("context7-library", ["--", "-gravity"])
+    assert build_parser().parse_args(argv).name == "-gravity"
+    argv = command_arguments("context7-library", ["--", "--review"])
+    assert build_parser().parse_args(argv).name == "--review"
+
+
+def test_tool_page_arguments_pass_hyphen_leading_option_values_attached():
+    argv = command_arguments("exa-search", ["query", "--include-domains", "-openai.com"])
+    assert "--include-domains=-openai.com" in argv
+    parsed = build_parser().parse_args(argv)
+    assert parsed.include_domains == ["-openai.com"]
+
+
+def test_tool_page_arguments_reject_multiple_hyphen_leading_values():
+    for arguments in (
+        ["query", "--include-domains", "-openai.com", "-anthropic.com"],
+        ["query", "--include-domains", "openai.com", "-anthropic.com"],
+    ):
+        with pytest.raises(ValueError):
+            command_arguments("exa-search", arguments)
+
+
+def test_tool_page_arguments_reject_unknown_options_and_missing_values():
+    for command, arguments in (
+        ("context7-library", ["--does-not-exist"]),
+        ("exa-search", ["query", "--include-domains", "--review"]),
+        ("exa-search", ["query", "--include-domains"]),
+    ):
+        with pytest.raises(ValueError):
+            command_arguments(command, arguments)
 
 
 def test_tool_page_arguments_round_trip_multi_value_options():

@@ -5,6 +5,8 @@ import { SMART_SEARCH_COMMAND_CATALOG } from './tool-catalog.js'
 const TOOL_PREFIX = 'smart_search_'
 const CATALOG_BY_ID = new Map(SMART_SEARCH_COMMAND_CATALOG.map((entry) => [entry.id, entry]))
 const URL_COMMANDS = new Set(['fetch', 'map', 'exa-similar', 'zhipu-mcp-reader', 'anysearch-extract'])
+// Model-facing tools never expose output-file paths or evidence directories.
+const HIDDEN_FIELDS = new Set(['output', 'evidence_dir'])
 
 export const SMART_SEARCH_TOOL_NAMES = Object.freeze(
   SMART_SEARCH_COMMAND_CATALOG.map((entry) => TOOL_PREFIX + entry.id.replaceAll('-', '_'))
@@ -39,6 +41,8 @@ const TOOL_DESCRIPTIONS = Object.freeze({
 })
 
 const TOOL_OUTPUT_SCHEMA = Object.freeze({ type: 'json' })
+const MAX_INTEGER_VALUE = 1_000_000
+const MAX_TIMEOUT_SECONDS = 600
 
 class InputError extends Error {}
 
@@ -76,7 +80,7 @@ function fieldSchema(field) {
 function toolParameters(entry) {
   const parameters = {}
   for (const field of entry.fields) {
-    if (field.name !== 'output') parameters[field.name] = fieldSchema(field)
+    if (!HIDDEN_FIELDS.has(field.name)) parameters[field.name] = fieldSchema(field)
   }
   return parameters
 }
@@ -136,11 +140,17 @@ function fieldValue(command, field, value) {
     return value
   }
   if (field.kind === 'int') {
-    if (!Number.isSafeInteger(value) || value < 0) reject(field.name + ' must be a non-negative integer.')
+    const max = field.name === 'timeout' ? MAX_TIMEOUT_SECONDS : MAX_INTEGER_VALUE
+    const min = field.name === 'timeout' ? 1 : 0
+    if (!Number.isSafeInteger(value) || value < min || value > max) {
+      reject(field.name + ' must be an integer from ' + min + ' to ' + max + '.')
+    }
     return value
   }
   if (field.kind === 'float') {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) reject(field.name + ' must be a non-negative number.')
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > MAX_TIMEOUT_SECONDS) {
+      reject(field.name + ' must be greater than 0 and at most ' + MAX_TIMEOUT_SECONDS + '.')
+    }
     return value
   }
   if (field.kind === 'choice') {
@@ -162,7 +172,7 @@ function normalizeToolInput(command, args) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return invalidInput(command, 'Tool arguments must be an object.')
   }
-  const known = new Set(entry.fields.filter((field) => field.name !== 'output').map((field) => field.name))
+  const known = new Set(entry.fields.filter((field) => !HIDDEN_FIELDS.has(field.name)).map((field) => field.name))
   for (const key of Object.keys(input)) {
     if (!known.has(key)) return invalidInput(command, 'Unknown input: ' + key + '.')
   }
@@ -173,7 +183,7 @@ function normalizeToolInput(command, args) {
   const extraArgs = []
   try {
     for (const field of entry.fields) {
-      if (field.name === 'output') continue
+      if (HIDDEN_FIELDS.has(field.name)) continue
       const value = fieldValue(command, field, input[field.name])
       if (value === undefined) continue
       if (!field.flags.length) {

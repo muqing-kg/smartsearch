@@ -4,6 +4,7 @@ import math
 import os
 import sys
 import hashlib
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -50,6 +51,7 @@ class Config:
     _ALLOWED_VALIDATION_LEVELS = {"fast", "balanced", "strict"}
     _ALLOWED_FALLBACK_MODES = {"auto", "off"}
     _ALLOWED_MINIMUM_PROFILES = {"standard", "off"}
+    _ALLOWED_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
     _ALLOWED_INTENT_ROUTER_MODES = ALLOWED_INTENT_ROUTER_MODES
     RETIRED_ROUTER_KEYS = {
         "INTENT_EMBEDDING_API_URL", "INTENT_EMBEDDING_API_KEY", "INTENT_EMBEDDING_MODEL",
@@ -365,11 +367,23 @@ class Config:
                 raise ValueError(tr('无法读取有效配置；请检查文件和权限，原文件未修改。')) from None
             return {}
 
+    @staticmethod
+    def _read_config_bytes(path: Path, attempts: int = 4) -> bytes:
+        for attempt in range(attempts):
+            try:
+                return path.read_bytes()
+            except FileNotFoundError:
+                return b""
+            except OSError:
+                if attempt + 1 == attempts:
+                    raise
+                # Windows readers (antivirus, concurrent readers) briefly lock
+                # config.json during atomic replacement; retry before failing.
+                time.sleep(0.05 * (attempt + 1))
+        return b""
+
     def revision(self) -> str:
-        try:
-            raw = self.config_file.read_bytes()
-        except FileNotFoundError:
-            raw = b""
+        raw = self._read_config_bytes(self.config_file)
         return hashlib.sha256(raw).hexdigest()
 
     def snapshot_revision(self) -> str:
@@ -410,17 +424,15 @@ class Config:
             # Values and optimistic revision must describe the very same bytes.
             # Read atomically replaced files once; read-only profiles need no lock file.
             try:
-                raw = path.read_bytes()
-            except FileNotFoundError:
-                raw = b""
-            except OSError:
-                raw = None
+                raw = self._read_config_bytes(path)
+            except OSError as exc:
+                raise ValueError(tr('无法读取有效配置；请检查文件和权限，原文件未修改。')) from exc
             try:
                 data = json.loads(raw or b"{}")
             except (ValueError, UnicodeError):
                 data = {}
             saved = self.get_saved_config(masked=False, data=data if isinstance(data, dict) else {})
-            revision = hashlib.sha256(raw).hexdigest() if raw is not None else None
+            revision = hashlib.sha256(raw).hexdigest()
             resolved, sources = self._resolved_environment(saved)
             sources = {key: sources.get(key, "default") for key in self._CONFIG_KEYS}
         if not merge:
@@ -465,7 +477,14 @@ class Config:
                 raise
             with handle as f:
                 json.dump(config_data, f, ensure_ascii=False, indent=2)
-            os.replace(temp_path, path)
+            for attempt in range(5):
+                try:
+                    os.replace(temp_path, path)
+                    break
+                except PermissionError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.05 * (attempt + 1))
         except (IOError, PermissionError, OSError, TypeError, ValueError) as e:
             try:
                 os.unlink(temp_path)
@@ -535,14 +554,13 @@ class Config:
                 errors.append({"key": key, "error": tr('Unsupported config key: {0}', key)})
                 continue
             value = "" if raw_value is None else str(raw_value)
-            if key == "OPENAI_COMPATIBLE_REASONING_EFFORT":
-                value = value.strip().lower()
+            value = self._normalize_config_write_value(key, value)
             try:
                 self._validate_config_value(key, value)
+                normalized_set[key] = value
             except ValueError as e:
                 errors.append({"key": key, "error": str(e)})
                 continue
-            normalized_set[key] = value
 
         for raw_key in (unset_keys or []):
             key = str(raw_key).strip().upper()
@@ -560,6 +578,23 @@ class Config:
                     return {"ok": False, "errors": [{"key": "config", "error": tr('配置已被其他进程修改，请刷新后重试。')}],
                             "saved": [], "unset": [], "conflict": True}
                 config_data = self._load_config_file(strict=True)
+                # Environment variables shadow a save only when they actually
+                # decide the effective value, including legacy aliases that
+                # are not already present in the file.
+                saved_strings = {k: str(v) for k, v in config_data.items() if isinstance(v, str)}
+                _, env_sources = self._resolved_environment(saved_strings)
+                shadowed = sorted(key for key in [*normalized_set, *normalized_unset]
+                                  if env_sources.get(key) == "environment")
+                if shadowed:
+                    return {
+                        "ok": False,
+                        "errors": [
+                            {"key": key, "error": tr('These keys are set by environment variables, which win over the config file: {0}', ", ".join(shadowed))}
+                            for key in shadowed
+                        ],
+                        "saved": [],
+                        "unset": [],
+                    }
                 for key, value in normalized_set.items():
                     config_data[key] = value
                     for old_key, new_key in self._LEGACY_CONFIG_KEYS.items():
@@ -792,6 +827,32 @@ class Config:
             raise ValueError(tr('Invalid {0}: {1}. Supported values: {2}', key, value, allowed_text))
         return value
 
+    @classmethod
+    def _normalize_config_write_value(cls, key: str, value: str) -> str:
+        if key == "OPENAI_COMPATIBLE_REASONING_EFFORT":
+            return value.strip().lower()
+        if key == "SMART_SEARCH_LANGUAGE":
+            from .i18n import normalize
+            return normalize(value)
+        if key == "SMART_SEARCH_LOG_LEVEL":
+            return value.strip().upper()
+        if key in cls._LOWER_ENUM_KEYS or key in cls.PROVIDER_ENABLED_KEYS.values():
+            return value.strip().lower()
+        return value
+
+    _LOWER_ENUM_KEYS = {
+        "SMART_SEARCH_VALIDATION_LEVEL",
+        "SMART_SEARCH_FALLBACK_MODE",
+        "SMART_SEARCH_MINIMUM_PROFILE",
+        "SMART_SEARCH_INTENT_ROUTER",
+        "OPENAI_COMPATIBLE_API_MODE",
+        "OPENAI_COMPATIBLE_STREAM",
+        "OPENAI_COMPATIBLE_REQUIRE_WEB_SEARCH",
+        "SMART_SEARCH_JEV_SYNTHESIZE",
+        "SMART_SEARCH_JEV_FILTER_RESULTS",
+        "SMART_SEARCH_JEV_SYNTHESIS_API_MODE",
+    }
+
     def _enum_info(self, key: str, default: str, allowed: set[str]) -> tuple[str, str]:
         value = (self._get_config_value(key, default) or default).strip().lower()
         if value not in allowed:
@@ -861,6 +922,10 @@ class Config:
             "SMART_SEARCH_MINIMUM_PROFILE": self._ALLOWED_MINIMUM_PROFILES,
             "SMART_SEARCH_INTENT_ROUTER": self._ALLOWED_INTENT_ROUTER_MODES,
         }.get(key)
+        if key == "SMART_SEARCH_LOG_LEVEL":
+            if str(value).strip().upper() not in self._ALLOWED_LOG_LEVELS:
+                raise ValueError(tr('Invalid {0}: {1}. Supported values: {2}', key, value, ", ".join(sorted(self._ALLOWED_LOG_LEVELS))))
+            return
         if enum_allowed is not None:
             self._validate_enum_value(key, value, enum_allowed)
         elif key in self._UNIT_INTERVAL_KEYS:
@@ -1153,7 +1218,8 @@ class Config:
 
     @property
     def log_level(self) -> str:
-        return (self._get_config_value("SMART_SEARCH_LOG_LEVEL", "INFO") or "INFO").upper()
+        value = (self._get_config_value("SMART_SEARCH_LOG_LEVEL", "INFO") or "INFO").strip().upper()
+        return value if value in self._ALLOWED_LOG_LEVELS else "INFO"
 
     @property
     def log_dir(self) -> Path:
@@ -1325,7 +1391,7 @@ class Config:
         )
         if not intent_router_error:
             intent_router_mode = normalize_router_mode(intent_router_mode)
-        if intent_router_mode == "jev":
+        if intent_router_mode == "jev" and config_status.startswith("ok:"):
             config_status = "ok: Jev routing configured" if self._get_config_value("TYPESAFE_API_KEY") else "ok: local routing (Jev not configured)"
         openai_compatible_api_mode, openai_compatible_api_mode_error = self._enum_info(
             "OPENAI_COMPATIBLE_API_MODE",

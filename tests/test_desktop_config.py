@@ -111,6 +111,15 @@ def test_preview_matches_environment_and_disabled_provider(monkeypatch):
         config.set_config_value("OPENAI_COMPATIBLE_TOOLS", "web_search,bogus")
 
 
+def test_log_level_falls_back_to_info_and_rejects_unknown(monkeypatch):
+    config.set_config_value("SMART_SEARCH_LOG_LEVEL", "DEBUG")
+    assert config.log_level == "DEBUG"
+    with use_language("en"), pytest.raises(ValueError, match="Invalid SMART_SEARCH_LOG_LEVEL"):
+        config.set_config_value("SMART_SEARCH_LOG_LEVEL", "VERBOSE")
+    monkeypatch.setenv("SMART_SEARCH_LOG_LEVEL", "verbose")
+    assert config.log_level == "INFO"
+
+
 @pytest.mark.asyncio
 async def test_snapshots_isolate_concurrent_drafts_and_redact_echo(monkeypatch):
     config.set_config_value("EXA_API_KEY", "saved-secret-value")

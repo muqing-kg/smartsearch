@@ -17,10 +17,37 @@ from .config import config
 SCHEMA_VERSION = 2
 MAX_COMPLETED_RUNS = 1000
 RETENTION_SECONDS = 7 * 86400
+STALE_RUN_SECONDS = 300
+WRITE_TIMEOUT_SECONDS = 5.0
 _current: ContextVar[Invocation | None] = ContextVar("smart_search_activity", default=None)
 _SAFE_ERROR_TYPES = {"", "parameter_error", "config_error", "auth_error", "timeout", "rate_limited",
                      "network_error", "parse_error", "provider_error", "runtime_error", "cancelled",
-                     "evidence_error", "interrupted"}
+                     "evidence_error", "quality_error", "interrupted"}
+
+
+def _pid_alive(pid: int) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                return False
+            kernel32.CloseHandle(handle)
+            return True
+        except (OSError, AttributeError):
+            return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 class ActivityStore:
@@ -79,32 +106,44 @@ class ActivityStore:
             return row is None or row[0] == "true"
 
     def set_enabled(self, enabled: bool):
-        with self.connection() as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             db.execute("INSERT OR REPLACE INTO settings VALUES ('enabled', ?)", ("true" if enabled else "false",))
 
     def start(self, run_id: str, command: str, origin: str, version: str, config_revision: str = ""):
         now = time.time()
-        with self.connection() as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             db.execute("""INSERT INTO runs(run_id,command,origin,config_dir,version,pid,started_at,updated_at,config_revision)
                           VALUES (?,?,?,?,?,?,?,?,?)""",
                        (run_id, command, origin, str(self.directory), version, os.getpid(), now, now, config_revision))
             db.execute("INSERT INTO events(run_id,sequence,timestamp,phase,status) VALUES (?,0,?,'starting','running')",
                        (run_id, now))
-            self._prune(db, now)
+        self._prune_safely(now)
 
     @staticmethod
     def _prune(db, now):
+        stale = db.execute("SELECT run_id, pid FROM runs WHERE finished_at IS NULL AND updated_at < ?",
+                           (now - STALE_RUN_SECONDS,)).fetchall()
+        dead = [row["run_id"] for row in stale if not _pid_alive(row["pid"])]
+        for run_id in dead:
+            db.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
         db.execute("""DELETE FROM runs WHERE finished_at IS NOT NULL AND
             (finished_at < ? OR run_id NOT IN (SELECT run_id FROM runs WHERE finished_at IS NOT NULL
             ORDER BY finished_at DESC LIMIT ?))""", (now - RETENTION_SECONDS, MAX_COMPLETED_RUNS))
 
+    def _prune_safely(self, now):
+        try:
+            with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
+                self._prune(db, now)
+        except (OSError, sqlite3.Error, ValueError):
+            pass
+
     def heartbeat(self, run_id: str):
-        with self.connection() as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             db.execute("UPDATE runs SET updated_at=? WHERE run_id=? AND finished_at IS NULL", (time.time(), run_id))
 
     def progress(self, run_id: str, *, phase: str, provider: str = "", model: str = "", error_type: str = ""):
         now = time.time()
-        with self.connection() as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             changed = db.execute("""UPDATE runs SET phase=?,provider=COALESCE(NULLIF(?,''),provider),
                 model=CASE WHEN ?='' AND (?='' OR ?=provider COLLATE NOCASE) THEN model ELSE ? END,
                 error_type=?,updated_at=?,
@@ -119,8 +158,7 @@ class ActivityStore:
 
     def finish(self, run_id: str, exit_code: int, status: str, *, error_type: str = "", sources_count: int = 0):
         now = time.time()
-        # SQLite's busy timeout retries the final write, still bounded to one second.
-        with self.connection(timeout=1.0) as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             changed = db.execute("""UPDATE runs SET status=?,finished_at=?,updated_at=?,exit_code=?,error_type=?,
                 sources_count=?,elapsed_ms=(?-started_at)*1000,sequence=sequence+1
                 WHERE run_id=? AND finished_at IS NULL""",
@@ -128,7 +166,8 @@ class ActivityStore:
             if changed:
                 db.execute("""INSERT INTO events(run_id,sequence,timestamp,phase,provider,model,status,error_type)
                     SELECT run_id,sequence,?,phase,provider,model,status,error_type FROM runs WHERE run_id=?""", (now, run_id))
-                self._prune(db, now)
+        if changed:
+            self._prune_safely(now)
 
     @staticmethod
     def _public_run(row):
@@ -141,7 +180,6 @@ class ActivityStore:
 
     def list_runs(self, limit: int = 100) -> list[dict]:
         with self.connection() as db:
-            self._prune(db, time.time())
             return [self._public_run(row) for row in db.execute("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?",
                                                               (max(1, min(limit, 1000)),))]
 
@@ -155,7 +193,7 @@ class ActivityStore:
                     "events_truncated": bool(events and events[0]["sequence"] > 0)}
 
     def clear(self):
-        with self.connection() as db:
+        with self.connection(timeout=WRITE_TIMEOUT_SECONDS) as db:
             db.execute("DELETE FROM runs WHERE finished_at IS NOT NULL")
 
 

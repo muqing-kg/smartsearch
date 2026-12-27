@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -129,13 +129,18 @@ def verify_asset_inventory(source_assets: Path, packaged_assets: Path) -> int:
     return len(source_files)
 
 
-def smoke_backend(executable: Path, run_directory: Path, expected_version: str, *, architecture: str | None = None) -> None:
+def smoke_backend(executable: Path, run_directory: Path, expected_version: str) -> None:
+    config_directory = run_directory / "smoke-config"
+    config_directory.mkdir(parents=True, exist_ok=True)
+    requests = (
+        {"id": 1, "method": "initialize",
+         "params": {"protocol_version": 1, "config_dir": str(config_directory)}},
+        {"id": 2, "method": "shutdown", "params": {}},
+    )
     try:
-        command = [str(executable), "--version"]
-        if architecture:
-            command = ["arch", "-arch", architecture, *command]
         completed = subprocess.run(
-            command,
+            [str(executable), "--desktop-backend"],
+            input="".join(json.dumps(request) + "\n" for request in requests),
             capture_output=True,
             check=False,
             encoding="utf-8",
@@ -144,12 +149,34 @@ def smoke_backend(executable: Path, run_directory: Path, expected_version: str, 
             timeout=45,
         )
     except subprocess.TimeoutExpired as error:
-        raise RuntimeError("packaged executable did not report its version within 45 seconds") from error
-    if completed.returncode != 0 or expected_version not in completed.stdout:
+        raise RuntimeError("packaged desktop backend did not complete initialize/shutdown within 45 seconds") from error
+    responses = {}
+    order = []
+    for line in completed.stdout.splitlines():
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(message, dict) and message.get("id") in {1, 2}:
+            responses[message["id"]] = message
+            order.append(message["id"])
+    if completed.returncode != 0 or 1 not in responses or 2 not in responses or order != [1, 2]:
         detail = (completed.stderr.strip() or completed.stdout.strip())[-2000:]
         raise RuntimeError(
-            f"packaged executable version smoke failed (exit={completed.returncode}): {detail}"
+            f"packaged desktop backend protocol smoke failed (exit={completed.returncode}): {detail}"
         )
+    initialized = responses[1].get("result")
+    shutdown = responses[2].get("result")
+    if not isinstance(initialized, dict) or not isinstance(shutdown, dict):
+        detail = json.dumps({"initialize": responses[1], "shutdown": responses[2]}, ensure_ascii=False)[-2000:]
+        raise RuntimeError(f"packaged desktop backend protocol smoke failed: {detail}")
+    version = str(initialized.get("version", ""))
+    protocol_version = initialized.get("protocol_version")
+    if ("error" in responses[1] or "error" in responses[2]
+            or protocol_version != 1
+            or not shutdown.get("ok") or version != expected_version):
+        detail = json.dumps({"initialize": responses[1], "shutdown": responses[2]}, ensure_ascii=False)[-2000:]
+        raise RuntimeError(f"packaged desktop backend protocol smoke failed: {detail}")
 
 
 def write_windows_version_info(path: Path, version: str) -> None:
@@ -157,10 +184,13 @@ def write_windows_version_info(path: Path, version: str) -> None:
         FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
     )
 
-    match = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:$|[-+])", version)
-    if not match or any(int(part) > 65535 for part in match.groups()):
+    try:
+        parsed = Version(version)
+    except InvalidVersion as error:
+        raise RuntimeError("Project version cannot be represented in Windows version resources") from error
+    if not 1 <= len(parsed.release) <= 4 or any(part > 65535 for part in parsed.release):
         raise RuntimeError("Project version cannot be represented in Windows version resources")
-    numbers = (*map(int, match.groups()), 0)
+    numbers = (*parsed.release, *([0] * (4 - len(parsed.release))))
     strings = {
         "CompanyName": "Smart Search", "ProductName": "Smart Search",
         "FileDescription": "Smart Search desktop backend", "FileVersion": version,
@@ -176,8 +206,11 @@ def write_windows_version_info(path: Path, version: str) -> None:
 
 def main() -> int:
     args = parse_args()
-    project_version = re.search(r'^version = "([^"]+)"',
-        (REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+    version_match = re.search(r'^version = "([^"]+)"',
+        (REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)
+    if not version_match:
+        raise RuntimeError("pyproject.toml has no static version line")
+    project_version = version_match.group(1)
     if Version(importlib.metadata.version(PACKAGE_NAME)) != Version(project_version):
         raise RuntimeError("Installed package metadata is stale; install this checkout into the build Python before packaging.")
     entry = repository_path(args.entry)
@@ -261,6 +294,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (RuntimeError, subprocess.CalledProcessError) as error:
+    except Exception as error:
         print(f"backend build failed: {error}", file=sys.stderr)
         raise SystemExit(1)

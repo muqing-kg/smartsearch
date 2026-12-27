@@ -2088,7 +2088,7 @@ async def test_fetch_reports_config_error_without_extract_keys(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_fetch_reports_network_error_when_providers_fail(monkeypatch):
+async def test_fetch_reports_quality_error_when_providers_return_empty(monkeypatch):
     monkeypatch.setenv("TAVILY_API_KEY", "tavily-secret")
     monkeypatch.setenv("FIRECRAWL_API_KEY", "firecrawl-secret")
 
@@ -2104,7 +2104,7 @@ async def test_fetch_reports_network_error_when_providers_fail(monkeypatch):
     result = await service.fetch("https://example.com")
 
     assert result["ok"] is False
-    assert result["error_type"] == "network_error"
+    assert result["error_type"] == "quality_error"
 
 
 @pytest.mark.asyncio
@@ -3494,9 +3494,8 @@ async def test_shared_search_cancels_children_when_search_is_cancelled(monkeypat
     task = asyncio.create_task(service.search("latest news"))
     await started.wait()
     task.cancel()
-    result = await task
-    assert result["error_type"] == "cancelled"
-    assert result["routing_decision"]["stop_reason"] == "cancelled"
+    with pytest.raises(asyncio.CancelledError):
+        await task
     assert cancelled.is_set()
 
 
@@ -3873,3 +3872,16 @@ async def test_connection_probe_does_not_claim_to_have_searched(monkeypatch):
     })
     assert result["status"] == "ok" and result["web_search_verified"] is None
     assert "diagnose openai-compatible" in result["message"]
+
+
+@pytest.mark.asyncio
+async def test_main_connection_probe_has_total_timeout(monkeypatch):
+    async def hanging(*args, **kwargs):
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(service, "_test_main_provider_connection", hanging)
+    monkeypatch.setattr(service, "PROBE_TIMEOUT_CEILING", 0.01)
+    result = await service._safe_test_main_provider_connection({
+        "mode": "chat-completions", "provider": "openai-compatible",
+    })
+    assert result["status"] == "timeout"

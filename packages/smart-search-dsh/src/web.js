@@ -17,7 +17,8 @@ function sendJson(res, status, value) {
 
 function sameOrigin(req) {
   const origin = req.headers.origin
-  if (!origin) return true
+  // The desktop shell forwards through its own dsh-app origin check and strips Origin.
+  if (!origin || origin === 'dsh-app://app') return true
   try {
     return new URL(origin).host.toLowerCase() === String(req.headers.host || '').toLowerCase()
   } catch {

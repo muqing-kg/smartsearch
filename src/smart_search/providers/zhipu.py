@@ -12,7 +12,7 @@ from ..logger import log_info
 from ..provider_errors import ProviderCallError, classify_provider_exception, sanitize_provider_error_message
 
 
-RETRYABLE_STATUS_CODES = {408, 500, 502, 503, 504}
+RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 # Zhipu reports several failures inside an HTTP 200 body, so the payload has to
 # be classified as well; otherwise a dead key looks like an empty result set.
 AUTH_ERROR_CODES = {"1000", "1001", "1002", "1003", "1004", "1110", "401"}
@@ -25,8 +25,27 @@ def _is_retryable_exception(exc) -> bool:
     if isinstance(exc, (httpx.TimeoutException, httpx.NetworkError, httpx.ConnectError)):
         return True
     if isinstance(exc, httpx.HTTPStatusError):
+        if exc.response.status_code == 429:
+            # A rate-limit response is only worth retrying when the server asks.
+            return bool(exc.response.headers.get("Retry-After"))
         return exc.response.status_code in RETRYABLE_STATUS_CODES
     return False
+
+
+def _retry_wait(retry_state) -> float:
+    try:
+        previous = retry_state.outcome.exception()
+    except Exception:
+        previous = None
+    response = getattr(previous, "response", None) if previous is not None else None
+    if response is not None:
+        try:
+            hinted = float(response.headers.get("Retry-After", ""))
+        except (TypeError, ValueError):
+            hinted = None
+        if hinted is not None and hinted >= 0:
+            return min(hinted, config.retry_max_wait)
+    return wait_random_exponential(multiplier=config.retry_multiplier, max=config.retry_max_wait)(retry_state)
 
 
 def _normalize_result(item: dict[str, Any]) -> dict[str, Any]:
@@ -161,7 +180,7 @@ class ZhipuWebSearchProvider(BaseSearchProvider):
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=config.ssl_verify_enabled) as client:
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(config.retry_max_attempts + 1),
-                wait=wait_random_exponential(multiplier=config.retry_multiplier, max=config.retry_max_wait),
+                wait=_retry_wait,
                 retry=retry_if_exception(_is_retryable_exception),
                 reraise=True,
             ):

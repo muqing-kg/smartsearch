@@ -234,7 +234,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
 
   const previewResponse = await fetch(`${url}/api/smart-search/config/preview`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ set: { SMART_SEARCH_LOG_LEVEL: 'DEBUG' }, unset: [] }),
   })
   assert.equal(previewResponse.status, 200)
@@ -244,7 +244,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
 
   const saveResponse = await fetch(`${url}/api/smart-search/config/apply`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       revision: state.revision,
       set: { SMART_SEARCH_LOG_LEVEL: 'DEBUG', EXA_API_KEY: 'sk-test-fragment-1234567890' },
@@ -269,7 +269,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
 
   const staleResponse = await fetch(`${url}/api/smart-search/config/apply`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ revision: state.revision, set: { SMART_SEARCH_LOG_LEVEL: 'INFO' }, unset: [] }),
   })
   const stale = await staleResponse.json()
@@ -277,7 +277,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
 
   const resetResponse = await fetch(`${url}/api/smart-search/provider/reset`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ providers: null }),
   })
   assert.equal(resetResponse.status, 200)
@@ -290,23 +290,30 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
   })
   assert.equal(forbidden.status, 403)
 
+  const missingOrigin = await fetch(`${url}/api/smart-search/config/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision: saved.revision, set: {}, unset: [] }),
+  })
+  assert.equal(missingOrigin.status, 200)
+
   const wrongType = await fetch(`${url}/api/smart-search/config/apply`, {
     method: 'POST',
-    headers: { 'Content-Type': 'text/plain' },
+    headers: { Origin: url, 'Content-Type': 'text/plain' },
     body: '{}',
   })
   assert.equal(wrongType.status, 415)
 
   const invalid = await fetch(`${url}/api/smart-search/provider/test`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ provider: 'not a provider' }),
   })
   assert.equal(invalid.status, 400)
 
   const invalidOption = await fetch(`${url}/api/smart-search/provider/test`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ provider: 'exa', overrides: { NOT_A_REAL_OPTION: 'x' } }),
   })
   assert.equal(invalidOption.status, 400)
@@ -314,7 +321,7 @@ test('bundled runtime manages metadata, preview, save, revision and health reset
 
   const jevStartResponse = await fetch(`${url}/api/smart-search/provider/test`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Origin: url, 'Content-Type': 'application/json' },
     body: JSON.stringify({ provider: 'jev' }),
   })
   assert.equal(jevStartResponse.status, 200)

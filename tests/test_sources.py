@@ -113,6 +113,34 @@ class TestSplitAnswerAndSources:
         assert "https://example.com" in urls
         assert "https://test.com" in urls
 
+    def test_heading_sources_with_marker_titles_and_bare_urls(self):
+        text = (
+            "Here is the answer.\n\n## Sources\n"
+            "- Title A https://a.example/x\n"
+            "1. **Title B** - https://b.example/y\n"
+        )
+        answer, sources = split_answer_and_sources(text)
+        assert answer == "Here is the answer."
+        assert [s["url"] for s in sources] == ["https://a.example/x", "https://b.example/y"]
+
+    def test_sources_heading_with_prose_does_not_split(self):
+        text = (
+            "Here is the answer.\n\n## Sources\nThis paragraph is still part of the answer.\n"
+            "- [Example](https://example.com)\nMore explanation follows."
+        )
+        answer, sources = split_answer_and_sources(text)
+        assert answer == text
+        assert sources == []
+
+    def test_mid_answer_sources_heading_does_not_split(self):
+        text = (
+            "Here is the answer.\n\n## Sources\n- [Example](https://example.com)\n\n"
+            "## Conclusion\nThis concluding sentence is still part of the answer."
+        )
+        answer, sources = split_answer_and_sources(text)
+        assert answer == text
+        assert [s["url"] for s in sources] == []
+
     def test_function_call_sources(self):
         text = 'The answer is here.\n\nsources([{"url": "https://example.com", "title": "Ex"}])'
         answer, sources = split_answer_and_sources(text)

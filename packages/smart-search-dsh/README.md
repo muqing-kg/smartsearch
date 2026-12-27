@@ -186,8 +186,7 @@ npm --prefix packages/smart-search-dsh run check:package
 `verify:runtime` invokes the bundled executable with an empty PATH and checks
 an offline routing response. `check:package` requires the executable and
 runtime metadata to be present in the npm archive. The plugin requires Node
-`^24.22.3 || >=26.13.1`, matching its DSH host; the general repository CLI
-retains its broader Node support.
+`^24.22.3 || >=26.13.1`, matching its DSH host.
 
 The isolated lifecycle tool deliberately requires a new work directory and
 never removes it. It scrubs secret-like and package-manager configuration

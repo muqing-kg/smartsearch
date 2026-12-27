@@ -13,6 +13,7 @@ _INLINE_CITATION_LINK_PATTERN = re.compile(r"\[\[(\d+)\]\]\((https?://[^)]+)\)")
 # How OpenAI search models cite at the end of a sentence or bullet: "... in 2026. ([python.org](https://...))"
 _PARENTHESIZED_CITATION_PATTERN = re.compile(r"[(（]\s*\[[^\]]+\]\(https?://[^)\s]+\)\s*[)）]")
 _BARE_OR_ANGLE_URL_PATTERN = re.compile(r"<?https?://[^\s>]+>?")
+_LIST_MARKER_PATTERN = re.compile(r"^\s*(?:[-*+]|\[\d+\]|\d+[.)]|\(\d+\))\s+")
 _SOURCES_HEADING_PATTERN = re.compile(
     r"(?im)^"
     r"(?:#{1,6}\s*)?"
@@ -250,7 +251,14 @@ def _split_heading_sources(text: str) -> tuple[str, list[dict]] | None:
 
     for m in reversed(matches):
         start = m.start()
-        sources_text = text[start:]
+        line_end = text.find("\n", m.end())
+        body = text[m.end() :] if line_end == -1 else text[line_end + 1 :]
+        lines = [line.strip() for line in body.splitlines() if line.strip()]
+        # Only a trailing run of source entries after the heading is a
+        # sources section; prose or a mid-answer heading must stay in the answer.
+        if not lines or not all(_is_sources_entry_line(line) for line in lines):
+            continue
+        sources_text = "\n".join(lines)
         sources = _extract_sources_from_text(sources_text)
         if not sources:
             continue
@@ -317,8 +325,12 @@ def _split_details_block_sources(text: str) -> tuple[str, list[dict]] | None:
     return answer, sources
 
 
+def _strip_list_marker(line: str) -> str:
+    return _LIST_MARKER_PATTERN.sub("", line, count=1).strip()
+
+
 def _is_link_only_line(line: str) -> bool:
-    stripped = re.sub(r"^\s*(?:[-*]|\d+\.)\s*", "", line).strip()
+    stripped = _strip_list_marker(line)
     if not stripped:
         return False
     if not (stripped.startswith(("http://", "https://")) or _MD_LINK_PATTERN.search(stripped)):
@@ -329,6 +341,19 @@ def _is_link_only_line(line: str) -> bool:
         return False
     # A line that explains its link is answer content, not a citation-only entry.
     return not _has_prose(stripped)
+
+
+def _is_sources_entry_line(line: str) -> bool:
+    if _is_link_only_line(line):
+        return True
+    if not _LIST_MARKER_PATTERN.match(line):
+        return False
+    stripped = _strip_list_marker(line)
+    if not (stripped.startswith(("http://", "https://")) or _MD_LINK_PATTERN.search(stripped)
+            or _BARE_OR_ANGLE_URL_PATTERN.search(stripped)):
+        return False
+    citation = _PARENTHESIZED_CITATION_PATTERN.search(stripped)
+    return not (citation and _has_prose(stripped[: citation.start()]))
 
 
 def _has_prose(text: str) -> bool:

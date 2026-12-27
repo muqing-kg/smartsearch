@@ -280,20 +280,21 @@ def discovery_then_blocked_read(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_cancel_after_discovery_only_keeps_partial_success_and_truthful_reason(monkeypatch, tmp_path):
+async def test_cancel_after_discovery_writes_partial_summary_then_reraises(monkeypatch, tmp_path):
     reading = discovery_then_blocked_read(monkeypatch)
     task = asyncio.create_task(service.research("gallium indium ultrasound experiment", budget="standard", evidence_dir=str(tmp_path)))
     await asyncio.wait_for(reading.wait(), 3)
     task.cancel()
-    result = await asyncio.wait_for(task, 3)
-    assert result["error_type"] == "cancelled" and not result["ok"]
-    assert result["partial_success"] is True
-    assert [item["url"] for item in result["discovery_sources"]] == ["https://e.org/found"]
-    assert not result["evidence_items"] and result["completion"]["answer"] == "failed"
-    assert result["completion"]["reason"] == "cancelled"
-    reason = render_messages(result["degraded_reason"], "en")
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 3)
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert summary["error_type"] == "cancelled" and not summary["ok"]
+    assert summary["partial_success"] is True
+    assert [item["url"] for item in summary["discovery_sources"]] == ["https://e.org/found"]
+    assert not summary["evidence_items"] and summary["completion"]["answer"] == "failed"
+    assert summary["completion"]["reason"] == "cancelled"
+    reason = render_messages(summary["degraded_reason"], "en")
     assert "excerpt" not in reason and "before any source was read" in reason
-    assert json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))["partial_success"] is True
 
 
 # Desktop worker: the App-facing envelope for every outcome.
@@ -326,7 +327,7 @@ async def test_worker_envelope_states_answer_status(monkeypatch, tmp_path, outco
 
 
 @pytest.mark.asyncio
-async def test_worker_envelope_for_cancel_after_discovery(monkeypatch, tmp_path):
+async def test_worker_reports_cancelled_after_cancel(monkeypatch, tmp_path):
     reading = discovery_then_blocked_read(monkeypatch)
     payload = worker_payload(tmp_path, {"SMART_SEARCH_JEV_SYNTHESIZE": "false"})
     payload["params"]["arguments"][0] = "gallium indium ultrasound experiment"
@@ -337,6 +338,5 @@ async def test_worker_envelope_for_cancel_after_discovery(monkeypatch, tmp_path)
         envelope = render_messages(await asyncio.wait_for(task, 3), "en")
     result = envelope["result"]
     assert envelope["status"] == "cancelled" and result["error_type"] == "cancelled"
-    assert result["partial_success"] is True and result["completion"]["answer"] == "failed"
-    assert "before any source was read" in result["degraded_reason"]
-    assert "**Status:** FAIL" in result["display_text"]
+    assert envelope["exit_code"] == 5
+    assert result == {"ok": False, "error_type": "cancelled", "error": "Task cancelled."}

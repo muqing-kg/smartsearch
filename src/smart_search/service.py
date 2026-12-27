@@ -3,7 +3,9 @@ import asyncio
 import hashlib
 import json
 import math
+import os
 import re
+import secrets
 import tempfile
 import time
 from pathlib import Path
@@ -1107,10 +1109,8 @@ def _write_research_artifact(evidence_root: str, name: str, data: Any) -> None:
     root = Path(evidence_root)
     root.mkdir(parents=True, exist_ok=True)
     path = root / name
-    if isinstance(data, str):
-        path.write_text(data, encoding="utf-8")
-    else:
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=2)
+    _atomic_write_text(path, text)
 
 
 def _is_docs_intent(query: str) -> bool:
@@ -1813,16 +1813,16 @@ async def _run_web_fetch_fallback(
         return call if deadline is None else asyncio.wait_for(call, deadline - time.monotonic())
 
     for provider in providers:
-        if claimed is not None:
-            if provider in claimed:
-                continue
-            claimed.add(provider)
+        if claimed is not None and provider in claimed:
+            continue
         start = time.time()
         remaining = deadline - time.monotonic() if deadline is not None else None
         if remaining is not None and remaining <= _CLOCK_RESOLUTION:
             attempts.append(_attempt("web_fetch", provider, "skipped", start,
                                      error_type="timeout", error="fetch deadline exhausted"))
             break
+        if claimed is not None:
+            claimed.add(provider)
         activity.progress("web_fetch", provider)
         try:
             if provider == "tavily":
@@ -2024,13 +2024,31 @@ async def call_firecrawl_scrape(url: str, ctx=None) -> str | None:
             "url": url,
             "formats": ["markdown"],
             "timeout": 60000,
-            "waitFor": (attempt + 1) * 1500,
+            "waitFor": 1500,
         }
         try:
             async with httpx.AsyncClient(timeout=90.0, verify=config.ssl_verify_enabled) as client:
                 response = await client.post(endpoint, headers=headers, json=body)
                 response.raise_for_status()
                 data = _provider_response_object(response.json(), "Firecrawl")
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code if exc.response is not None else 0
+            if status in {408, 429, 500, 502, 503, 504} and attempt + 1 < config.retry_max_attempts:
+                delay = 0.5 * 2 ** attempt
+                retry_after = exc.response.headers.get("Retry-After") if exc.response is not None else None
+                if retry_after:
+                    try:
+                        delay = max(delay, float(retry_after))
+                    except ValueError:
+                        pass
+                await asyncio.sleep(min(delay, 30.0))
+                continue
+            raise provider_call_error(exc, additional_secrets=(api_key,)) from exc
+        except httpx.TransportError as exc:
+            if attempt + 1 < config.retry_max_attempts:
+                await asyncio.sleep(0.5 * 2 ** attempt)
+                continue
+            raise provider_call_error(exc, additional_secrets=(api_key,)) from exc
         except Exception as exc:
             raise provider_call_error(exc, additional_secrets=(api_key,)) from exc
         tool_error = _provider_tool_error(data, "Firecrawl", additional_secrets=(api_key,))
@@ -2349,14 +2367,16 @@ async def fetch(url: str, timeout_seconds: float | None = None) -> dict[str, Any
             if attempt.get("status") in {"error", "skipped"} and attempt.get("error_type")
         ]
         if failed_attempts:
-            last_failure = failed_attempts[-1]
+            # Timeouts explain a stopped chain better than a later auth or empty
+            # reply; all attempts stay available in provider_attempts/notices.
+            priority = {"timeout": 0, "config_error": 1, "rate_limited": 2, "network_error": 3,
+                        "auth_error": 4, "quality_error": 5, "parse_error": 6, "provider_error": 7}
+            last_failure = min(failed_attempts, key=lambda item: priority.get(item.get("error_type"), 8))
             error_type = str(last_failure.get("error_type") or "network_error")
             error = str(last_failure.get("error") or "All extract providers failed")
         else:
             error = "All extract providers returned empty content"
-            error_type = "network_error"
-    if any(attempt.get("error_type") == "timeout" for attempt in attempts):
-        error_type = "timeout"
+            error_type = "quality_error"
     return {
         "ok": False,
         "url": url,
@@ -2972,6 +2992,35 @@ async def _probe_openai_compatible_search_shape(
 ) -> dict[str, Any]:
     name = f"真实 {api_mode} search 请求 (stream={'true' if stream else 'false'})"
     start = time.time()
+    total_timeout = max(1.0, timeout_seconds) + 10.0
+    try:
+        return await asyncio.wait_for(
+            _probe_openai_compatible_search_shape_inner(
+                api_url, api_key, model, stream=stream, timeout_seconds=timeout_seconds, api_mode=api_mode,
+                tools=tools, require_web_search=require_web_search, reasoning_effort=reasoning_effort,
+                name=name, start=start),
+            total_timeout)
+    except asyncio.TimeoutError:
+        return _diagnose_check_result(
+            name=name, status="timeout",
+            message=f"请求超时: 总时长超过 {total_timeout:g} 秒",
+            start=start, stream=stream)
+
+
+async def _probe_openai_compatible_search_shape_inner(
+    api_url: str,
+    api_key: str,
+    model: str,
+    *,
+    stream: bool,
+    timeout_seconds: float,
+    api_mode: str = "chat-completions",
+    tools: list[str] | None = None,
+    require_web_search: bool = False,
+    reasoning_effort: str = "",
+    name: str,
+    start: float,
+) -> dict[str, Any]:
     provider = OpenAICompatibleSearchProvider(api_url, api_key, model, stream=stream, api_mode=api_mode, tools=tools,
                                               require_web_search=require_web_search, reasoning_effort=reasoning_effort)
     prompt = get_local_time_info() + "\nping"
@@ -3436,8 +3485,8 @@ async def _test_main_provider_connection(provider_config: dict[str, Any]) -> dic
 
 async def _safe_test_main_provider_connection(provider_config: dict[str, Any]) -> dict[str, Any]:
     try:
-        result = await _test_main_provider_connection(provider_config)
-    except httpx.TimeoutException:
+        result = await asyncio.wait_for(_test_main_provider_connection(provider_config), timeout=PROBE_TIMEOUT_CEILING * 3)
+    except (asyncio.TimeoutError, httpx.TimeoutException):
         result = {"status": "timeout", "message": source_message('{0} 请求超时，请检查网络连接或 API URL', provider_config['provider'])}
     except httpx.RequestError as e:
         result = {
@@ -3929,8 +3978,11 @@ async def doctor() -> dict[str, Any]:
     try:
         main_provider_configs = _main_search_provider_configs()
         info["main_search_connection_tests"] = {}
-        for provider_config in main_provider_configs:
-            info["main_search_connection_tests"][provider_config["provider"]] = await _safe_test_main_provider_connection(provider_config)
+        main_test_results = await asyncio.gather(
+            *(_safe_test_main_provider_connection(provider_config) for provider_config in main_provider_configs)
+        )
+        for provider_config, test_result in zip(main_provider_configs, main_test_results):
+            info["main_search_connection_tests"][provider_config["provider"]] = test_result
         openai_provider_config = next(
             (item for item in main_provider_configs if item["provider"] == "openai-compatible"),
             None,
@@ -3953,77 +4005,34 @@ async def doctor() -> dict[str, Any]:
         info["main_search_connection_tests"] = {}
         info["primary_connection_test"] = {"status": "error", "message": source_message('未知错误: {0}', sanitize_provider_error_message(e))}
 
-    try:
-        info["exa_connection_test"] = await _test_exa_connection()
-    except httpx.TimeoutException:
-        info["exa_connection_test"] = {"status": "timeout", "message": source_message('Exa API 请求超时')}
-    except Exception as e:
-        info["exa_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
+    probe_specs = (
+        ("exa_connection_test", _test_exa_connection, 'Exa API 请求超时'),
+        ("tavily_connection_test", _test_tavily_connection, 'Tavily API 请求超时'),
+        ("jina_connection_test", _test_jina_connection, 'Jina Reader 请求超时'),
+        ("zhipu_connection_test", _test_zhipu_connection, '智谱 API 请求超时'),
+        ("zhipu_mcp_connection_test", _test_zhipu_mcp_connection, '智谱 Coding Plan MCP 请求超时'),
+        ("context7_connection_test", _test_context7_connection, 'Context7 API 请求超时'),
+        ("tinyfish_connection_test", _test_tinyfish_connection, 'TinyFish API 请求超时'),
+        ("deepseek_connection_test", _test_deepseek_connection, 'DeepSeek API 请求超时'),
+        ("yuanbao_connection_test", _test_yuanbao_connection, '元宝搜索 API 请求超时'),
+        ("specstream_connection_test", _test_specstream_connection, "SpecStream API request timed out"),
+    )
 
-    try:
-        info["tavily_connection_test"] = await _test_tavily_connection()
-    except httpx.TimeoutException:
-        info["tavily_connection_test"] = {"status": "timeout", "message": source_message('Tavily API 请求超时')}
-    except Exception as e:
-        info["tavily_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
+    async def _run_doctor_probe(method, timeout_message: str) -> dict[str, Any]:
+        try:
+            return await asyncio.wait_for(method(), timeout=PROBE_TIMEOUT_CEILING * 3)
+        except (asyncio.TimeoutError, httpx.TimeoutException):
+            return {"status": "timeout", "message": source_message(timeout_message)}
+        except Exception as e:
+            return {"status": "error", "message": sanitize_provider_error_message(e)}
 
-    try:
-        info["jina_connection_test"] = await _test_jina_connection()
-    except httpx.TimeoutException:
-        info["jina_connection_test"] = {"status": "timeout", "message": source_message('Jina Reader 请求超时')}
-    except Exception as e:
-        info["jina_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    info["firecrawl_connection_test"] = {**await _test_firecrawl_presence(), "probe": "presence"}
-
-    try:
-        info["zhipu_connection_test"] = await _test_zhipu_connection()
-    except httpx.TimeoutException:
-        info["zhipu_connection_test"] = {"status": "timeout", "message": source_message('智谱 API 请求超时')}
-    except Exception as e:
-        info["zhipu_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["zhipu_mcp_connection_test"] = await _test_zhipu_mcp_connection()
-    except httpx.TimeoutException:
-        info["zhipu_mcp_connection_test"] = {"status": "timeout", "message": source_message('智谱 Coding Plan MCP 请求超时')}
-    except Exception as e:
-        info["zhipu_mcp_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["context7_connection_test"] = await _test_context7_connection()
-    except httpx.TimeoutException:
-        info["context7_connection_test"] = {"status": "timeout", "message": source_message('Context7 API 请求超时')}
-    except Exception as e:
-        info["context7_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["tinyfish_connection_test"] = await _test_tinyfish_connection()
-    except httpx.TimeoutException:
-        info["tinyfish_connection_test"] = {"status": "timeout", "message": source_message('TinyFish API 请求超时')}
-    except Exception as e:
-        info["tinyfish_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["deepseek_connection_test"] = await _test_deepseek_connection()
-    except httpx.TimeoutException:
-        info["deepseek_connection_test"] = {"status": "timeout", "message": source_message('DeepSeek API 请求超时')}
-    except Exception as e:
-        info["deepseek_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["yuanbao_connection_test"] = await _test_yuanbao_connection()
-    except httpx.TimeoutException:
-        info["yuanbao_connection_test"] = {"status": "timeout", "message": source_message('元宝搜索 API 请求超时')}
-    except Exception as e:
-        info["yuanbao_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
-
-    try:
-        info["specstream_connection_test"] = await _test_specstream_connection()
-    except httpx.TimeoutException:
-        info["specstream_connection_test"] = {"status": "timeout", "message": source_message("SpecStream API request timed out")}
-    except Exception as e:
-        info["specstream_connection_test"] = {"status": "error", "message": sanitize_provider_error_message(e)}
+    probe_results = await asyncio.gather(
+        *(_run_doctor_probe(method, message) for _, method, message in probe_specs),
+        _run_doctor_probe(_test_firecrawl_presence, 'Firecrawl API 请求超时'),
+    )
+    for (key, _, _), probe_result in zip(probe_specs, probe_results):
+        info[key] = probe_result
+    info["firecrawl_connection_test"] = {**probe_results[-1], "probe": "presence"}
 
     _record_doctor_probes(info)
     info["provider_health"] = provider_health_status()
@@ -4096,7 +4105,7 @@ async def doctor() -> dict[str, Any]:
     retrieval_tests = [*main_connection_tests.values(), *(info.get(f"{name}_connection_test", {}) for name in (
         "exa", "tavily", "jina", "firecrawl", "zhipu", "zhipu_mcp", "context7", "tinyfish", "deepseek", "yuanbao", "specstream",
     ))]
-    retrieval_ready = any(test.get("status") in {"ok", "configured"} for test in retrieval_tests)
+    retrieval_ready = any(test.get("status") == "ok" for test in retrieval_tests)
     info["retrieval_connection_verified"] = any(test.get("status") == "ok" for test in retrieval_tests)
     info["degraded"] = info["jev_connection_test"].get("status") == "error"
     info["ok"] = retrieval_ready and minimum.get("ok", False) and not info.get("config_parameter_errors") and required_connection_ok
@@ -4687,7 +4696,37 @@ async def _smoke_live(start: float) -> dict[str, Any]:
     }
 
 
-def write_output(path: str | Path, content: str) -> None:
-    target = Path(path)
+_ATOMIC_WRITE_ATTEMPTS = 5
+_ATOMIC_WRITE_RETRY_DELAY = 0.05
+
+
+def _atomic_write_text(target: Path, content: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8")
+    for attempt in range(_ATOMIC_WRITE_ATTEMPTS):
+        # O_EXCL + mode 0666 lets the kernel apply the process umask once, without
+        # a process-global os.umask round trip that concurrent writers could race.
+        temp_path = target.parent / f".{target.name}.{secrets.token_hex(8)}.tmp"
+        try:
+            fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        except FileExistsError:
+            continue
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, target)
+            return
+        except PermissionError:
+            temp_path.unlink(missing_ok=True)
+            if attempt + 1 >= _ATOMIC_WRITE_ATTEMPTS:
+                raise
+            time.sleep(_ATOMIC_WRITE_RETRY_DELAY * (attempt + 1))
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
+    raise OSError(source_message('无法创建研究产物临时文件；请检查目录权限。'))
+
+
+def write_output(path: str | Path, content: str) -> None:
+    _atomic_write_text(Path(path), content)

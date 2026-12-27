@@ -196,6 +196,7 @@ class JevClient:
         endpoint = self.settings.api_url
         if not endpoint.endswith("/systemone"):
             endpoint += "/systemone"
+        deadline = time.monotonic() + timeout
         async with httpx.AsyncClient(timeout=timeout, verify=self.verify, proxy=system_proxy_for(endpoint)) as client:
             for attempt in range(3):
                 response = await client.post(
@@ -206,7 +207,14 @@ class JevClient:
                 if response.status_code not in {429, 529} or attempt == 2:
                     response.raise_for_status()
                     return response.json()
-                await asyncio.sleep(0.5 * 2 ** attempt)
+                delay = 0.5 * 2 ** attempt
+                try:
+                    hinted = float(response.headers.get("Retry-After", ""))
+                except ValueError:
+                    hinted = None
+                if hinted is not None and hinted >= 0:
+                    delay = hinted
+                await asyncio.sleep(max(0.0, min(delay, deadline - time.monotonic())))
         raise AssertionError("unreachable")
 
     def usage(self) -> dict[str, Any]:
@@ -221,7 +229,7 @@ class JevClient:
 
 def evidence_preview(items: list[dict], max_chars: int = 20000, *, query: str = "") -> list[dict]:
     """Bound the serialized preview, explicitly marking excerpts and omissions."""
-    if not items or max_chars < 128:
+    if not items or max_chars < 256:
         return []
     from .evidence import passage_score, query_terms, relevant_excerpt
 
@@ -306,6 +314,7 @@ async def select_channels(client: JevClient, query: str, candidates: list[dict],
             if request_size <= 32000:
                 break
             if size == 1:
+                # A lone candidate still deserves a trimmed request before failing.
                 batch_state["evidence"] = evidence_preview(evidence, max_chars=6000, query=query)
                 batch_state["search_history"] = _selection_history(history[-1:])
                 if len(json.dumps({"state": batch_state, "questions": batch_questions}, ensure_ascii=False)) > 32000:

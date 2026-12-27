@@ -57,12 +57,16 @@ async def execute(payload: dict) -> dict:
                 return {"status": "cancelled" if result.get("error_type") == "cancelled" else "finished" if code == 0 else "failed",
                         "result": redact(result), "exit_code": code}
             except asyncio.CancelledError:
+                cancelled = {"ok": False, "error_type": "cancelled", "error": tr('任务已取消。')}
+                activity.result(cancelled)
                 run.finish(5, "cancelled")
-                return {"status": "cancelled", "result": {"ok": False, "error_type": "cancelled", "error": tr('任务已取消。')}, "exit_code": 5}
+                return {"status": "cancelled", "result": cancelled, "exit_code": 5}
             except (Exception, SystemExit) as error:
+                failed = {"ok": False, "error_type": "parameter_error" if isinstance(error, (ValueError, SystemExit)) else "runtime_error",
+                          "error": tr('参数无效。请检查必填项及参数范围。') if isinstance(error, SystemExit) else sanitize_error_message(str(error))}
+                activity.result(failed)
                 run.finish(2 if isinstance(error, SystemExit) else 5)
-                return {"status": "failed", "result": {"ok": False, "error_type": "parameter_error" if isinstance(error, (ValueError, SystemExit)) else "runtime_error",
-                        "error": tr('参数无效。请检查必填项及参数范围。') if isinstance(error, SystemExit) else sanitize_error_message(str(error))}, "exit_code": 5}
+                return {"status": "failed", "result": failed, "exit_code": 2 if isinstance(error, SystemExit) else 5}
             finally:
                 cli._print_result = original_print
 

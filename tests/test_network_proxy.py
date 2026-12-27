@@ -46,6 +46,12 @@ def test_windows_proxy_supports_per_protocol_routes_and_no_proxy(monkeypatch):
     assert network.system_proxy_for("https://r.jina.ai") is None
 
 
+def test_windows_socks_only_system_proxy_is_detected(monkeypatch):
+    _windows_proxy(monkeypatch, {"ProxyEnable": 1, "ProxyServer": "socks=127.0.0.1:1080"})
+
+    assert network.system_proxy_for("https://r.jina.ai") == "socks5h://127.0.0.1:1080"
+
+
 def test_environment_proxy_or_disabled_system_proxy_is_left_to_existing_client(monkeypatch):
     _windows_proxy(monkeypatch, {"ProxyEnable": 1, "ProxyServer": "127.0.0.1:7890"})
     monkeypatch.setenv("HTTPS_PROXY", "http://env-proxy:8080")
@@ -54,3 +60,12 @@ def test_environment_proxy_or_disabled_system_proxy_is_left_to_existing_client(m
     monkeypatch.delenv("HTTPS_PROXY")
     _windows_proxy(monkeypatch, {"ProxyEnable": 0, "ProxyServer": "127.0.0.1:7890"})
     assert network.system_proxy_for("https://r.jina.ai") is None
+
+
+def test_windows_proxy_override_matches_domain_suffix_and_ipv6(monkeypatch):
+    _windows_proxy(monkeypatch, {"ProxyEnable": 1, "ProxyServer": "127.0.0.1:7890",
+                                 "ProxyOverride": ".example.com;[::1]"})
+
+    assert network.system_proxy_for("https://api.example.com") is None
+    assert network.system_proxy_for("https://notexample.com") == "http://127.0.0.1:7890"
+    assert network.system_proxy_for("http://[::1]:8000") is None

@@ -1,13 +1,55 @@
 import re
 
-_URL_PATTERN = re.compile(r'https?://[^\s<>"\'`，。、；：！？》）】\)]+')
+_URL_PATTERN = re.compile(r'https?://[^\s<>"\'`，。、；：！？》）】\]」』]+')
+
+
+def _trim_emphasis(text: str, start: int, url: str) -> str:
+    if start <= 0 or not url:
+        return url
+    marker = text[start - 1]
+    if marker not in "*_":
+        return url
+    opening_end = start
+    while opening_end > 0 and text[opening_end - 1] == marker:
+        opening_end -= 1
+    opening = start - opening_end
+    if opening > 3:
+        return url
+    before = text[:opening_end]
+    if (len(before) - len(before.rstrip("\\"))) % 2:
+        return url
+    if opening == 1:
+        return url[:-1] if url.endswith(marker) else url
+    closing = url.find(marker * opening)
+    return url[:closing] if closing > 0 else url
+
+
+def _trim_extracted_url(url: str, text: str | None = None, start: int | None = None) -> str:
+    if text is not None and start is not None:
+        url = _trim_emphasis(text, start, url)
+    while url:
+        if url[-1] in ".,;:!?":
+            url = url[:-1]
+        elif url[-1] == ")" and url.count(")") > url.count("("):
+            url = url[:-1]
+        else:
+            break
+    return url
+
+
+def extract_url_spans(text: str) -> list[tuple[str, int, int]]:
+    spans: list[tuple[str, int, int]] = []
+    for match in _URL_PATTERN.finditer(text):
+        url = _trim_extracted_url(match.group(), text, match.start())
+        if url:
+            spans.append((url, match.start(), match.start() + len(url)))
+    return spans
 
 
 def extract_unique_urls(text: str) -> list[str]:
     seen: set[str] = set()
     urls: list[str] = []
-    for m in _URL_PATTERN.finditer(text):
-        url = m.group().rstrip('.,;:!?')
+    for url, _, _ in extract_url_spans(text):
         if url not in seen:
             seen.add(url)
             urls.append(url)

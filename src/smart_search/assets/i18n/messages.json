@@ -5034,5 +5034,17 @@
   "本地操作失败，请检查目录权限或重新启动插件。": [
     "本地操作失败，请检查目录权限或重新启动插件。",
     "The local operation failed. Check directory permissions or restart the plugin."
+  ],
+  "任务运行超时，已终止。": [
+    "任务运行超时，已终止。",
+    "The task timed out and was terminated."
+  ],
+  "无法创建研究产物临时文件；请检查目录权限。": [
+    "无法创建研究产物临时文件；请检查目录权限。",
+    "Could not create the research artifact temporary file. Check directory permissions."
+  ],
+  "Failed to write a research artifact ({0}): {1}": [
+    "研究产物写入失败（{0}）：{1}",
+    "Failed to write a research artifact ({0}): {1}"
   ]
 }

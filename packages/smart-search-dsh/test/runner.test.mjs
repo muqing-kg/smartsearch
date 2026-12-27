@@ -86,7 +86,7 @@ test('runs the research command with --budget extra args', async () => {
 
   assert.equal(result.ok, true)
   assert.equal(result.command, 'research')
-  assert.deepEqual(result.result.args, ['--timeout', '2.7', '--compact', '--budget', 'deep', '--format', 'json'])
+  assert.deepEqual(result.result.args, ['--compact', '--budget', 'deep', '--format', 'json'])
 })
 
 test('keeps an explicit research timeout instead of adding the configured budget', async () => {

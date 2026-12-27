@@ -29,7 +29,7 @@ test('every desktop catalog action has a complete model-facing schema', () => {
   assert.equal(new Set(SMART_SEARCH_TOOL_NAMES).size, 26)
   for (const [index, tool] of tools.entries()) {
     const entry = SMART_SEARCH_COMMAND_CATALOG[index]
-    const fields = entry.fields.filter((field) => field.name !== 'output')
+    const fields = entry.fields.filter((field) => field.name !== 'output' && field.name !== 'evidence_dir')
     assert.equal(tool.name, 'smart_search_' + entry.id.replaceAll('-', '_'))
     assert.deepEqual(Object.keys(tool.parameters), fields.map((field) => field.name))
     assert.equal(tool.parameters.output, undefined)

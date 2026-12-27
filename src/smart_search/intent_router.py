@@ -1,4 +1,5 @@
 from .i18n import source_message
+from .utils import extract_unique_urls
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -37,6 +38,34 @@ DOCS_INTENT_KEYWORDS = {
     "参数",
     "配置",
     "接入",
+}
+
+DOCS_EXPLICIT_KEYWORDS = {
+    "api",
+    "sdk",
+    "docs",
+    "documentation",
+    "reference",
+    "接口",
+    "文档",
+    "函数",
+    "参数",
+    "配置",
+    "接入",
+}
+
+DOCS_RELEASE_KEYWORDS = {
+    "latest",
+    "release",
+    "version",
+    "changelog",
+    "download",
+    "stable",
+    "最新",
+    "版本",
+    "发布",
+    "下载",
+    "更新",
 }
 
 CURRENT_INTENT_KEYWORDS = {
@@ -182,12 +211,7 @@ def contains_term(query: str, keywords: set[str]) -> bool:
 
 
 def extract_urls(query: str) -> list[str]:
-    urls = []
-    for match in re.findall(r"https?://[^\s<>\]\)\"'，。；！？、：）】》」』]+", query):
-        cleaned = match.rstrip(".,;，。；)")
-        if cleaned:
-            urls.append(cleaned)
-    return urls
+    return extract_unique_urls(query)
 
 
 def _ordered_capabilities(capabilities: set[str]) -> list[str]:
@@ -204,7 +228,12 @@ def build_rules_route(
 ) -> IntentRouteResult:
     plan_intent_signals = plan_intent_signals or {}
     urls = extract_urls(query)
-    docs_intent = bool(plan_intent_signals.get("docs_api_intent")) or contains_term(query, DOCS_INTENT_KEYWORDS)
+    docs_intent = bool(plan_intent_signals.get("docs_api_intent")) or contains_term(
+        query, DOCS_EXPLICIT_KEYWORDS
+    ) or (
+        contains_term(query, DOCS_INTENT_KEYWORDS)
+        and not contains_term(query, DOCS_RELEASE_KEYWORDS)
+    )
     zh_current_intent = (
         plan_intent_signals.get("locale_domain_scope") == "china"
         or contains_any(query, ZH_CURRENT_INTENT_KEYWORDS)
@@ -212,7 +241,7 @@ def build_rules_route(
     web_current_intent = bool(
         zh_current_intent
         or plan_intent_signals.get("recency_requirement") in {"recent", "current"}
-        or contains_any(query, CURRENT_INTENT_KEYWORDS)
+        or contains_term(query, CURRENT_INTENT_KEYWORDS)
     )
     fetch_intent = bool(plan_intent_signals.get("known_url")) or bool(urls) or contains_any(query, FETCH_INTENT_KEYWORDS)
     vertical_intent = contains_term(query, VERTICAL_INTENT_KEYWORDS)

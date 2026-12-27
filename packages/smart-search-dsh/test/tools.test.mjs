@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { DISABLED_OFFICIAL_SEARCH_REASON, registerOfficialSearchGuard } from '../src/official-search-guard.js'
 import { createSmartSearchTools, registerSmartSearchTools, SMART_SEARCH_TOOL_NAMES } from '../src/tools.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -44,6 +45,26 @@ test('registers every catalog tool in order and disposes them in reverse', () =>
   }
   dispose()
   assert.deepEqual(disposed, [...SMART_SEARCH_TOOL_NAMES].reverse())
+})
+
+test('plugin guard rejects only the built-in web_search tool', () => {
+  let guard
+  let disposed = 0
+  const ctx = {
+    tools: {
+      guard(callback) {
+        guard = callback
+        return () => { disposed++ }
+      },
+    },
+  }
+  const dispose = registerOfficialSearchGuard(ctx)
+  assert.equal(typeof guard, 'function')
+  assert.equal(guard({ name: 'web_search' }), DISABLED_OFFICIAL_SEARCH_REASON)
+  assert.equal(guard({ name: 'smart_search_search' }), undefined)
+  assert.equal(guard({ name: 'web_fetch' }), undefined)
+  dispose()
+  assert.equal(disposed, 1)
 })
 
 test('tools use the default 181-second search budget unless configured', async () => {
@@ -141,7 +162,7 @@ test('research tool passes --budget when provided', async () => {
 
   assert.equal(result.ok, true)
   assert.equal(result.result.command, 'research')
-  assert.deepEqual(result.result.args, ['--timeout', '2.7', '--compact', '--budget', 'deep', '--format', 'json'])
+  assert.deepEqual(result.result.args, ['--compact', '--budget', 'deep', '--format', 'json'])
 })
 
 test('research tool passes an explicit timeout once and keeps the configured budget otherwise', async () => {
@@ -219,7 +240,7 @@ for (const command of ['deep', 'research']) {
       const result = await tool.execute({ query: 'Python async', budget }, {})
       assert.equal(result.ok, true)
       const expectedArgs = command === 'research'
-        ? ['--timeout', '2.7', '--compact', '--budget', budget, '--format', 'json']
+        ? ['--compact', '--budget', budget, '--format', 'json']
         : ['--budget', budget, '--format', 'json']
       assert.deepEqual(result.result.args, expectedArgs)
     }
@@ -227,6 +248,27 @@ for (const command of ['deep', 'research']) {
     assert.equal(result.error.code, 'SMART_SEARCH_INVALID_INPUT')
   })
 }
+
+test('deep and research tools hide and reject evidence_dir', async () => {
+  for (const command of ['deep', 'research']) {
+    const tool = toolByName(createSmartSearchTools(config(), d => d), `smart_search_${command}`)
+    assert.equal(Object.hasOwn(tool.parameters, 'evidence_dir'), false)
+    const result = await tool.execute({ query: 'Python async', evidence_dir: '/tmp/x' }, {})
+    assert.equal(result.error.code, 'SMART_SEARCH_INVALID_INPUT')
+  }
+})
+
+test('numeric limits reject zero timeouts and out-of-range integers', async () => {
+  const search = toolByName(createSmartSearchTools(config(), d => d), 'smart_search_search')
+  for (const value of [0, 601]) {
+    const result = await search.execute({ query: 'news', timeout: value }, {})
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'SMART_SEARCH_INVALID_INPUT')
+  }
+  const map = toolByName(createSmartSearchTools(config(), d => d), 'smart_search_map')
+  const result = await map.execute({ url: 'https://example.com', max_breadth: 1_000_001 }, {})
+  assert.equal(result.error.code, 'SMART_SEARCH_INVALID_INPUT')
+})
 
 test('context7 requires both arguments and preserves their argv boundaries', async () => {
   const tool = toolByName(createSmartSearchTools(config(), d => d), 'smart_search_context7_docs')

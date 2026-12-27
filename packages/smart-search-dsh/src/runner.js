@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { MAX_TIMEOUT_MS } from './config.js'
 
 const SUPPORTED_COMMANDS = new Set([
   'search', 'fetch', 'route', 'deep', 'research',
@@ -34,15 +35,15 @@ function formatSearchTimeout(timeoutMs) {
   return String(budgetMs / 1_000)
 }
 
-function toolBudgetMs(extraArgs, config) {
+function toolBudgetMs(command, extraArgs, config) {
   const index = extraArgs.lastIndexOf('--timeout')
   if (index >= 0) {
     const seconds = Number(extraArgs[index + 1])
-    if (Number.isFinite(seconds) && seconds >= 0) {
+    if (Number.isFinite(seconds) && seconds > 0) {
       return Math.min(2_147_483_647, Math.ceil(seconds * 1000) + 1000)
     }
   }
-  return config.timeoutMs
+  return command === 'research' ? MAX_TIMEOUT_MS : config.timeoutMs
 }
 
 function isRegularFile(candidate) {
@@ -68,13 +69,12 @@ function resolveWindowsExecutable(executable) {
     return executable
   }
 
-  const hasDirectory = path.dirname(executable) !== '.'
+  const hasDirectory = path.isAbsolute(executable) || /[\\/]/.test(executable)
   const extension = path.extname(executable)
+  const ps1Shim = /^\.(?:cmd|bat)$/i.test(extension)
   const candidates = extension
     ? [
-        ...(extension.toLowerCase() === '.cmd' || extension.toLowerCase() === '.bat'
-          ? [`${executable.slice(0, -extension.length)}.ps1`]
-          : []),
+        ...(ps1Shim ? [`${executable.slice(0, -extension.length)}.ps1`] : []),
         executable,
       ]
     : [`${executable}.ps1`, ...windowsExtensions().map((suffix) => `${executable}${suffix}`), executable]
@@ -100,20 +100,21 @@ function resolveWindowsExecutable(executable) {
   return executable
 }
 
-function createSpawnRequest(executable, args) {
+export function createSpawnRequest(executable, args) {
   const resolvedExecutable = resolveWindowsExecutable(executable)
+  const cwd = path.dirname(resolvedExecutable)
   if (process.platform === 'win32' && /\.ps1$/i.test(resolvedExecutable)) {
     return {
       file: 'pwsh.exe',
       args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', resolvedExecutable, ...args],
       windowsVerbatimArguments: false,
-
+      cwd,
     }
   }
   if (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(resolvedExecutable)) {
     return { unsupportedShell: true }
   }
-  return { file: resolvedExecutable, args, windowsVerbatimArguments: false }
+  return { file: resolvedExecutable, args, windowsVerbatimArguments: false, cwd }
 }
 
 const TERMINATION_GRACE_MS = 500
@@ -139,7 +140,8 @@ export function terminateChild(child) {
   if (process.platform === 'win32') {
     const fallbackTimer = setTimeout(forceKill, TERMINATION_GRACE_MS)
     try {
-      const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
+      const taskkill = path.join(process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows', 'System32', 'taskkill.exe')
+      const killer = spawn(taskkill, ['/pid', String(child.pid), '/t', '/f'], {
         windowsHide: true,
         stdio: 'ignore',
       })
@@ -208,7 +210,7 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
   if (positionalArgs.length) {
     cliArgs.push(...positionalArgs)
   }
-  if ((command === 'search' || command === 'research') && !extraArgs.includes('--timeout')) {
+  if (command === 'search' && !extraArgs.includes('--timeout')) {
     cliArgs.push('--timeout', formatSearchTimeout(config.timeoutMs))
   }
   if (command === 'research') {
@@ -225,7 +227,7 @@ export async function runSmartSearchCli({ command, input = '', positionals = und
       'CMD/BAT launchers are disabled. Configure a trusted executable or PowerShell 7 shim instead.',
     )
   }
-  const budgetMs = toolBudgetMs(extraArgs, config)
+  const budgetMs = toolBudgetMs(command, extraArgs, config)
   return new Promise((resolve) => {
     if (signal?.aborted) {
       resolve(errorResult(command, 'SMART_SEARCH_CANCELLED', 'The Smart Search tool call was cancelled.'))

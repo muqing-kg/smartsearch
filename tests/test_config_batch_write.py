@@ -151,3 +151,35 @@ def test_short_keys_are_not_partially_disclosed(cfg):
     assert cfg._mask_api_key("123456789") == "***"
     assert cfg._mask_api_key("123456789012") == "***"
     assert cfg._mask_api_key("1234567890abcdef") == "1234********cdef"
+
+
+def test_batch_update_rejects_environment_shadowed_keys(cfg, monkeypatch):
+    monkeypatch.setenv("EXA_API_KEY", "env-key")
+
+    result = cfg.update_config_values({"EXA_API_KEY": "file-key", "CONTEXT7_API_KEY": "c7-key"})
+
+    assert result["ok"] is False
+    assert [item["key"] for item in result["errors"]] == ["EXA_API_KEY"]
+    assert not cfg.config_file.exists()
+
+
+def test_batch_update_normalizes_enum_values(cfg):
+    result = cfg.update_config_values({
+        "SMART_SEARCH_VALIDATION_LEVEL": " STRICT ",
+        "OPENAI_COMPATIBLE_API_MODE": "Responses",
+        "SMART_SEARCH_LANGUAGE": "EN",
+    })
+
+    assert result["ok"] is True
+    saved = json.loads(cfg.config_file.read_text(encoding="utf-8"))
+    assert saved["SMART_SEARCH_VALIDATION_LEVEL"] == "strict"
+    assert saved["OPENAI_COMPATIBLE_API_MODE"] == "responses"
+    assert saved["SMART_SEARCH_LANGUAGE"] == "en"
+
+
+def test_missing_main_search_status_is_not_hidden_by_jev_routing(cfg):
+    cfg.update_config_values({"SMART_SEARCH_INTENT_ROUTER": "jev"})
+
+    info = cfg.get_config_info()
+
+    assert info["config_status"].startswith("config_error")

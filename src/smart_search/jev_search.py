@@ -15,6 +15,7 @@ from .jev import JevClient, assess_evidence, check_model_answer, decide_synthesi
 from .provider_descriptions import PROVIDER_DESCRIPTIONS
 from .provider_errors import ProviderCallError, QueryMissError, classify_provider_exception
 from .evidence import linked_sources, passage_score, query_terms, relevant_excerpt
+from .utils import extract_url_spans
 
 
 FALLBACK_RESERVE_RATIO = 0.75
@@ -32,7 +33,6 @@ def _fallback_family(a: str, b: str) -> bool:
 # may sit in between); "only these sources" and "do not substitute" refer to
 # every supplied URL. "Use only official sources" names a kind of source, not
 # a URL, so it never locks research to a URL mentioned elsewhere.
-_URL_SPAN = re.compile(r"https?://[^\s<>\]\)\"'，。；！？、：）】》」』]+")  # intent_router.extract_urls
 _NOUN_EN = r"(?:urls?|links?|pages?|webpages?|sites?|websites?|sources?|documents?|docs?|papers?|articles?|pdfs?|files?|references?)"
 _NOUN_ZH = r"(?:网址|链接|网页|页面|来源|文档|论文|文章|PDF|pdf|资料|URL|url|地址|站点|网站|材料|文件)"
 _ONLY_EN = r"\b(?:only|solely|exclusively)(?:\s+(?:use|using|read|reading|cite|consult|check|fetch|reference|rely\s+on|draw\s+on|from|on|with))?"
@@ -66,9 +66,8 @@ def _source_scope(svc: Any, query: str) -> set[str] | None:
     # Group URLs written as one list ("A and B", "A、B"); a restriction right
     # before the list or a closing "only" after it binds the whole list.
     groups: list[list[tuple[str, int, int]]] = []
-    for match in _URL_SPAN.finditer(query):
-        url = match[0].rstrip(".,;，。；)")
-        span = (url, match.start(), match.start() + len(url))
+    for url, start, end in extract_url_spans(query):
+        span = (url, start, end)
         if groups and _LIST_JOIN.match(query[groups[-1][-1][2]:span[1]]):
             groups[-1].append(span)
         else:
@@ -119,7 +118,9 @@ def available_channels(svc: Any, query: str, evidence: list[dict], providers: st
     scope = _source_scope(svc, query)
     channels = []
     for provider, profile in svc.PROVIDER_PROFILES.items():
-        if profile.get("explicit_only") or provider == "main-search" or provider in disabled:
+        if profile.get("explicit_only") or provider == "main-search":
+            continue
+        if provider in disabled and provider_filter is None:
             continue
         if not svc._provider_configured(provider) or not svc._provider_allowed(provider, provider_filter):
             continue
@@ -254,6 +255,7 @@ class ChannelExecutor:
         self.model_results: dict[str, dict] = {}
         self.fetch_attempts: dict[str, list[dict]] = {}
         self.allowed_fetch_providers: set[str] = set()
+        self.explicit_providers: set[str] | None = None
         # Readers already used for each URL in this run. Sibling slots in one
         # round and the same-URL fallback chain never call one reader twice.
         self.fetch_claims: dict[str, set[str]] = {}
@@ -265,7 +267,8 @@ class ChannelExecutor:
         operation = channel["operation"]
         # Check again immediately before dispatch; model output never selects a fallback.
         disabled = set(svc._safe_provider_overrides()[1])
-        if (not svc._provider_configured(provider) or provider in disabled
+        if (not svc._provider_configured(provider)
+                or (provider in disabled and self.explicit_providers is None)
                 or svc._provider_health_status(provider).get("state") == "cooldown"):
             raise ProviderCallError("provider_error", source_message('Selected channel is no longer enabled'))
         if operation == "fetch":
@@ -412,6 +415,7 @@ class ChannelExecutor:
         # dependent provider operation after search, not a second routing review.
         scores = None
         if self.client.settings.api_key and self.client.last_error is None:
+            previous_error = self.client.last_error
             try:
                 scores = await self.client.evaluate(
                     {"question": query, "libraries": libraries},
@@ -424,6 +428,9 @@ class ChannelExecutor:
                     "context7_library",
                 )
             except ProviderCallError as exc:
+                # A library-rerank failure is local to this selection; restore the
+                # shared flag so the round's judge availability is not poisoned.
+                self.client.last_error = previous_error
                 if exc.error_type == "quality_error":
                     raise
                 # A router outage falls back to name matching below.
@@ -567,15 +574,42 @@ async def search(
 
     start = time.time()
     session_id = svc.new_session_id()
-    budget = svc.SearchBudget(timeout_seconds)
-    execution = svc.SearchExecutionState(budget)
+    budget = None
+    execution = None
 
-    def failed(error_type, message):
+    def failed(error_type, message, extra=None):
         result = svc._empty_search_result(start, session_id, query, error_type, message)
+        if extra:
+            result.update(extra)
         return _research_result(svc, result, query, [], research_plan) if research_plan is not None else result
+
+    if research_plan is not None:
+        signals = research_plan.get("intent_signals") if isinstance(research_plan, dict) else None
+        level = signals.get("breadth_depth_budget") if isinstance(signals, dict) else None
+        evidence_dir = research_plan.get("evidence_dir") if isinstance(research_plan, dict) else None
+        if level not in {"quick", "standard", "deep"} or not isinstance(evidence_dir, str) or not evidence_dir:
+            message = "research_plan requires intent_signals.breadth_depth_budget (quick, standard, or deep) and evidence_dir"
+            result = svc._empty_search_result(
+                start, session_id, query, "parameter_error",
+                message,
+            )
+            result.update(
+                mode="deep_research_execution", query_mode="research", question=query, budget="",
+                research_plan=research_plan, stage_results=[], discovery_sources=[],
+                final_answer="", content="", citations=[], evidence_items=[],
+                gap_check={"status": "failed", "gaps": [{"subquestion_id": "", "reason": message}],
+                           "stop_reason": "preflight_failed"},
+                degraded=True, evidence_dir="", route_policy_version="jev-v2",
+                completion={"retrieval": "failed", "evidence": "failed", "synthesis": "not_run",
+                            "answer": "failed", "reason": "no_read_evidence", "unique_read_sources": 0},
+                capability_status=svc.get_capability_status(),
+            )
+            return result
 
     is_research = not single_pass
     try:
+        budget = svc.SearchBudget(timeout_seconds)
+        execution = svc.SearchExecutionState(budget)
         settings = svc.config.jev_settings()
         local_mode = svc.config.intent_router_mode == "local"
         if local_mode:
@@ -607,14 +641,15 @@ async def search(
                 initial.append(channel)
         if not initial:
             if skipped:
-                return {**failed(skipped[-1]["error_type"], skipped[-1]["error"]),
-                        "provider_attempts": skipped, "provider_notices": svc._provider_notices(skipped)}
+                return failed(skipped[-1]["error_type"], skipped[-1]["error"],
+                              {"provider_attempts": skipped, "provider_notices": svc._provider_notices(skipped)})
             return failed("config_error", "No enabled configured channels match this question and --providers")
     except ValueError as exc:
         return failed("parameter_error", str(exc))
 
     client = JevClient(settings, budget.deadline, verify=svc.config.ssl_verify_enabled)
     executor = ChannelExecutor(svc, client, model=model, stream=stream, platform=platform, count=min(extra_sources or settings.results_per_channel, 20), research=is_research, fallback=fallback)
+    executor.explicit_providers = svc._parse_provider_filter(providers)
     evidence: list[dict] = []
     attempts: list[dict] = list(skipped)
     rounds: list[dict] = []
@@ -837,12 +872,13 @@ async def search(
             unchanged = identity == assessed_identity
             if not unchanged:
                 assessment = {"status": "unverified", "useful": None, "sufficient": False, "gaps": ["direct_answer"], "source": "local_fallback"}
+            # A per-round judgment must stay inside its retrieval share; only the
+            # last round with no remaining channels may use the synthesis reserve.
+            final_round = round_number >= settings.max_rounds or all(item["id"] in attempted for item in candidates)
             if judge_available and not unchanged:
                 phase_start = time.monotonic()
+                client.deadline = budget.deadline if final_round else retrieval_deadline
                 try:
-                    # Final assessment is part of producing the answer. A slow
-                    # reader reaching the retrieval cutoff must not disable auto.
-                    client.deadline = budget.deadline
                     assessment = await assess_evidence(client, query, judged_evidence, validation)
                     assessed_identity = identity
                     execution.record("assessment", "ok", phase_start, settings.timeout)
@@ -991,7 +1027,7 @@ async def search(
     error_type = "" if ok else (failure.error_type if failure else "timeout" if stopped == "deadline" else "evidence_error")
     error = "" if ok else (failure.error if failure else "Search deadline exhausted" if stopped == "deadline"
                            else "Search did not obtain enough verified useful evidence")
-    if not ok and not failure and stopped != "deadline" and validation == "strict" and evidence and not has_source_evidence(evidence):
+    if not failure and not ok and stopped != "deadline" and validation == "strict" and evidence and not has_source_evidence(evidence):
         # Only a search model's own citations came back; strict needs pages a search provider retrieved.
         error = source_message('strict 校验需要搜索服务独立检索到的来源；这次只有搜索模型自带的引用，不算独立证据。配置一个 web_search 提供方（例如 Tavily、智谱、元宝搜索）后再用 strict，或改用 balanced。')
     if not ok and not evidence and terminal_error:
@@ -1044,7 +1080,12 @@ async def search(
         if (answer_check.get("provider") == "openai-compatible" and answer_check.get("api_mode") == "chat-completions"
                 and answer_check["reason"] in {"no_web_search", "no_sources", "preface_only"}):
             warnings.append("OpenAI-compatible chat-completions sends no web search tool. For a Responses web-search model, configure OPENAI_COMPATIBLE_API_MODE=responses and OPENAI_COMPATIBLE_TOOLS=web_search with that provider's URL, key and model.")
-    return _research_result(svc, result, query, evidence, research_plan) if research_plan is not None else result
+    final = _research_result(svc, result, query, evidence, research_plan) if research_plan is not None else result
+    if stopped == "cancelled":
+        # In-process callers get CancelledError after artifacts are persisted;
+        # the desktop worker turns it into its cancelled envelope.
+        raise asyncio.CancelledError
+    return final
 
 
 def _research_result(svc, result, query, evidence, plan):
@@ -1100,9 +1141,22 @@ def _research_result(svc, result, query, evidence, plan):
         result.update(degraded=True, degraded_reason="Research synthesis did not complete; returning source excerpts.", partial_success=True)
     elif reason == "synthesis_decision_skipped":
         result.update(degraded=True, partial_success=True)
-    svc._write_research_artifact(evidence_root, "00-plan.json", plan)
+    warnings = result.setdefault("warnings", [])
+    if not isinstance(warnings, list):
+        warnings = result["warnings"] = []
+
+    def write_artifact(name, data):
+        try:
+            svc._write_research_artifact(evidence_root, name, data)
+        except OSError as exc:
+            warnings.append(source_message('Failed to write a research artifact ({0}): {1}', name, exc))
+
+    write_artifact("00-plan.json", plan)
     for index, item in enumerate(items, 1):
-        svc._write_research_artifact(evidence_root, f"evidence-{index:02d}.md", item["content"])
-    svc._write_research_artifact(evidence_root, "summary.json", result)
-    svc._write_research_artifact(evidence_root, "report.json", result)
+        write_artifact(f"evidence-{index:02d}.md", item["content"])
+    summary = {key: value for key, value in result.items() if key != "evidence_items"}
+    summary["evidence_items"] = []
+    summary["evidence_item_count"] = len(result.get("evidence_items") or [])
+    write_artifact("summary.json", summary)
+    write_artifact("report.json", result)
     return result

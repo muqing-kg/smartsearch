@@ -13,7 +13,7 @@ import pytest
 
 from smart_search import service
 from smart_search.jev import JevClient, assess_evidence, filter_evidence, noul
-from smart_search.jev_search import available_channels, search as execute_loop, select_channels
+from smart_search.jev_search import ChannelExecutor, available_channels, search as execute_loop, select_channels
 from smart_search.provider_errors import ProviderCallError
 
 
@@ -712,12 +712,41 @@ def test_explicit_provider_filter_and_cooldown_exclude_candidates(monkeypatch, c
     assert [item["provider"] for item in available_channels(service, "question", [])] == ["zhipu"]
 
 
+@pytest.mark.asyncio
+async def test_explicit_provider_filter_reaches_provider_disabled_from_auto_routing(monkeypatch, configured):
+    monkeypatch.setenv("SMART_SEARCH_RESEARCH_DISABLED_PROVIDERS", "exa")
+
+    async def exa_search(query, **kwargs):
+        return {"ok": True, "results": [{"url": "https://example.org/a", "title": "A", "content": "Evidence"}]}
+
+    monkeypatch.setattr(service, "exa_search", exa_search)
+    assert "exa" not in [item["provider"] for item in available_channels(service, "question", [])]
+    channels = available_channels(service, "question", [], "exa")
+    assert [item["id"] for item in channels] == ["exa:search"]
+    client = JevClient(service.config.jev_settings(), time.monotonic() + 30)
+    executor = ChannelExecutor(service, client)
+    executor.explicit_providers = service._parse_provider_filter("exa")
+    results = await executor.execute(channels[0], "question")
+    assert results[0]["url"] == "https://example.org/a"
+    with pytest.raises(ProviderCallError):
+        await ChannelExecutor(service, client).execute(channels[0], "question")
+
+
 @pytest.mark.parametrize("query,expected", [
     ("请读取 https://www.iana.org/help/example-domains，说明用途。", ["https://www.iana.org/help/example-domains"]),
     ("请读取 https://example.org/中文路径？再核验 https://example.org/second。", ["https://example.org/中文路径", "https://example.org/second"]),
     ("请看 https://example.org/search?q=asyncio&lang=zh-CN", ["https://example.org/search?q=asyncio&lang=zh-CN"]),
 ])
 def test_chinese_sentence_punctuation_does_not_become_part_of_fetch_url(query, expected):
+    assert service._extract_urls(query) == expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("see (https://example.org/wiki/Foo_(bar))", ["https://example.org/wiki/Foo_(bar)"]),
+    ("**https://example.org/docs** and _https://example.org/ref_", ["https://example.org/docs", "https://example.org/ref"]),
+    ("[https://example.org/a] and 「https://example.org/b」", ["https://example.org/a", "https://example.org/b"]),
+])
+def test_extracted_urls_keep_balanced_parentheses_and_strip_markdown(query, expected):
     assert service._extract_urls(query) == expected
 
 
@@ -1158,7 +1187,7 @@ async def test_research_waits_for_search_model_past_straggler_grace(monkeypatch,
 
 
 @pytest.mark.asyncio
-async def test_research_cancellation_during_straggler_wait_keeps_evidence(monkeypatch, configured):
+async def test_research_cancellation_during_straggler_wait_re_raises(monkeypatch, configured):
     monkeypatch.setenv("ZHIPU_API_KEY", "zhipu-secret")
     scripted_jev(monkeypatch, [{"exa:search", "zhipu:search"}], [])
     waiting = asyncio.Event()
@@ -1185,14 +1214,8 @@ async def test_research_cancellation_during_straggler_wait_keeps_evidence(monkey
     task = asyncio.create_task(run_loop("question"))
     await asyncio.wait_for(waiting.wait(), 1)
     task.cancel()
-    result = await asyncio.wait_for(task, 1)
-
-    assert result["ok"] is False
-    assert result["error_type"] == "cancelled"
-    assert result["routing_decision"]["stop_reason"] == "cancelled"
-    assert result["partial_success"] is True
-    assert "Fast useful evidence" in result["content"]
-    assert {item["provider"]: item["status"] for item in result["provider_attempts"]} == {"exa": "ok", "zhipu": "cancelled"}
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 1)
     assert cancelled.is_set()
 
 
@@ -1695,3 +1718,14 @@ async def test_quick_followup_routes_large_candidate_set_locally(monkeypatch, co
     assert selection_calls == 1
     assert [item["selection_source"] for item in result["routing_decision"]["rounds"]] == ["jev", "local"]
     assert result["routing_decision"]["stop_reason"] == "sufficient"
+
+
+@pytest.mark.asyncio
+async def test_research_plan_and_timeout_validation(configured, tmp_path):
+    result = await run_loop("question", research_plan={"evidence_dir": str(tmp_path), "intent_signals": {}},
+                            timeout_seconds=30)
+    assert result["ok"] is False and result["error_type"] == "parameter_error"
+    assert "breadth_depth_budget" in result["error"]
+    result = await execute_loop("question", validation="balanced", fallback="auto", providers="auto",
+                                timeout_seconds=0, single_pass=False)
+    assert result["ok"] is False and result["error_type"] == "parameter_error"

@@ -3,7 +3,11 @@ from datetime import datetime
 from .config import config
 
 logger = logging.getLogger("smart_search")
-logger.setLevel(getattr(logging, config.log_level))
+def _level() -> int:
+    return getattr(logging, config.log_level, logging.INFO)
+
+
+logger.setLevel(_level())
 logger.addHandler(logging.NullHandler())
 
 
@@ -22,7 +26,7 @@ def _configure_file_logging() -> None:
     log_file = log_dir / f"smart_search_{datetime.now().strftime('%Y%m%d')}.log"
 
     file_handler = logging.FileHandler(log_file, encoding="utf-8")
-    file_handler.setLevel(getattr(logging, config.log_level))
+    file_handler.setLevel(_level())
 
     formatter = logging.Formatter(
         "%(asctime)s - %(name)s - %(levelname)s - %(message)s",

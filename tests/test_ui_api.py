@@ -201,6 +201,12 @@ def test_preview_validates_its_argument(isolated):
     assert ui_api.preview({"values": "nope"})["error_type"] == "parameter_error"
 
 
+def test_preview_reports_invalid_minimum_profile_as_parameter_error(isolated, monkeypatch):
+    monkeypatch.setenv("SMART_SEARCH_MINIMUM_PROFILE", "bogus")
+    result = ui_api.preview({"values": {}})
+    assert result["ok"] is False and result["error_type"] == "parameter_error"
+
+
 # ---- try it -------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_run_query_defaults_to_the_free_command(isolated, monkeypatch):

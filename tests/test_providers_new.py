@@ -118,6 +118,44 @@ async def test_zhipu_provider_reports_rate_limit_without_retry(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_zhipu_provider_retries_rate_limit_when_server_asks(monkeypatch):
+    calls = []
+
+    class FakeAsyncClient:
+        def __init__(self, timeout, follow_redirects=True, **kwargs):
+            self.timeout = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def post(self, endpoint, headers, json):
+            calls.append(endpoint)
+            if len(calls) == 1:
+                return httpx.Response(
+                    429,
+                    headers={"Retry-After": "0"},
+                    json={"error": "rate limited"},
+                    request=httpx.Request("POST", endpoint),
+                )
+            return httpx.Response(
+                200,
+                json={"request_id": "r2", "search_result": [{"title": "T", "link": "https://example.org"}]},
+                request=httpx.Request("POST", endpoint),
+            )
+
+    monkeypatch.setattr("smart_search.providers.zhipu.httpx.AsyncClient", FakeAsyncClient)
+    provider = ZhipuWebSearchProvider("https://open.bigmodel.cn/api", "key")
+
+    data = json.loads(await provider.search("test"))
+
+    assert data["ok"] is True
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
 async def test_context7_provider_normalizes_library_results(monkeypatch):
     class FakeAsyncClient:
         def __init__(self, timeout, follow_redirects=True, **kwargs):

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 
 def _matches_host(host: str, pattern: str) -> bool:
+    host = host.strip().lower().strip("[]")
     pattern = pattern.strip().lower()
     if not pattern:
         return False
@@ -16,7 +17,16 @@ def _matches_host(host: str, pattern: str) -> bool:
         return "." not in host
     if "://" in pattern:
         pattern = urlsplit(pattern).hostname or ""
-    pattern = pattern.split(":", 1)[0].lstrip(".")
+    elif pattern.startswith("["):
+        pattern = urlsplit("http://" + pattern).hostname or ""
+    elif pattern.count(":") > 1:
+        return host == pattern.strip("[]")
+    else:
+        pattern = pattern.split(":", 1)[0]
+    subdomain_pattern = pattern.startswith(".")
+    pattern = pattern.lstrip(".")
+    if subdomain_pattern:
+        return host == pattern or host.endswith("." + pattern)
     return bool(pattern) and fnmatchcase(host, pattern)
 
 
@@ -36,12 +46,20 @@ def _select_proxy(server: str, scheme: str) -> str | None:
         elif entry.strip():
             routes[""] = entry.strip()
     kind = scheme.lower()
-    address = routes.get(kind) or routes.get("http") or routes.get("")
+    selected = kind if routes.get(kind) else ("http" if routes.get("http") else "")
+    if not selected:
+        selected = next((name for name in routes if name.startswith("socks") and routes[name]), "")
+    address = routes.get(selected, "")
+    if not address:
+        selected = ""
+        address = routes.get("", "")
     if not address:
         return None
     if "://" in address:
         return address
-    return ("socks5://" if kind.startswith("socks") else "http://") + address
+    if selected == "socks":
+        return "socks5h://" + address
+    return ("socks5://" if selected.startswith("socks") else "http://") + address
 
 
 def system_proxy_for(target_url: str) -> str | None:

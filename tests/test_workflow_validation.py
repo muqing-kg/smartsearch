@@ -338,10 +338,12 @@ async def test_cancelled_synthesis_is_observable_without_losing_body(monkeypatch
 
     monkeypatch.setattr(service, "call_tavily_extract", read)
     monkeypatch.setattr(ChannelExecutor, "synthesize", synthesize)
-    result = await service.research("只读取 https://e.org/paper", budget="standard", evidence_dir=str(tmp_path))
-    assert not result["ok"] and result["error_type"] == "cancelled"
-    assert any(p["phase"] == "synthesis" and p["status"] == "cancelled" for p in result["phase_attempts"])
-    assert "Verified requested experimental fact" in result["content"]
+    with pytest.raises(asyncio.CancelledError):
+        await service.research("只读取 https://e.org/paper", budget="standard", evidence_dir=str(tmp_path))
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert not summary["ok"] and summary["error_type"] == "cancelled"
+    assert any(p["phase"] == "synthesis" and p["status"] == "cancelled" for p in summary["phase_attempts"])
+    assert "Verified requested experimental fact" in summary["content"]
 
 
 @pytest.mark.asyncio

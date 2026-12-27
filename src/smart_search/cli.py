@@ -3299,7 +3299,7 @@ def _main(argv: list[str] | None = None) -> int:
         if args.command == "model":
             return _run_model(args)
         return asyncio.run(_run_async(args))
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         activity.cancelled()
         return EXIT_RUNTIME_ERROR
 
