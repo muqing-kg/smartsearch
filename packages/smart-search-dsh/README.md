@@ -9,12 +9,11 @@ DSH dependencies to the core Smart Search package.
 
 ## Compatibility
 
-This bundle targets `@deepseek-ai/dsh@0.3.0-rc.4` and its matching
-`@deepseek-ai/dsh-tools@0.3.0-rc.4` API. DSH is preview software; rerun the
-isolated lifecycle check against a different DSH release before relying on it.
-
-Both DSH packages are exact optional peers: the running Harness supplies them,
-so installing this bundle does not add a second DSH runtime to a profile.
+This bundle supports `@deepseek-ai/dsh` and matching `@deepseek-ai/dsh-tools`
+releases `>=0.3.0-rc.4`: the two are optional peers the running Harness
+supplies, so installing this bundle does not add a second DSH runtime to a
+profile. DSH is preview software; rerun the isolated lifecycle check against a
+different DSH release before relying on it.
 
 ## Install
 
@@ -31,22 +30,22 @@ archive declares no install lifecycle script, so it does not add an
 Use DSH's public plugin command instead of editing those files yourself:
 
 ```sh
-dsh plugin --profile desktop add @muqing-kg/smart-search-dsh@0.5.9
+dsh plugin --profile desktop add @muqing-kg/smart-search-dsh@0.5.10
 dsh --profile desktop --dump-config
 ```
 
-The core CLI version and the DSH bundle version are independent. The `v0.1.40`
-release carries `@muqing-kg/smart-search-dsh@0.5.9`; the release notes and
+The core CLI version and the DSH bundle version are independent. The `v0.1.41`
+release carries `@muqing-kg/smart-search-dsh@0.5.10`; the release notes and
 `SHA256SUMS.txt` identify the exact asset. To install the GitHub asset directly:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.40/muqing-kg-smart-search-dsh-0.5.9.tgz
+dsh plugin --profile desktop add https://github.com/muqing-kg/smartsearch/releases/download/v0.1.41/muqing-kg-smart-search-dsh-0.5.10.tgz
 ```
 
 For a locally packed release candidate, pass its explicit tarball path:
 
 ```sh
-dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.9.tgz
+dsh plugin --profile desktop add ./muqing-kg-smart-search-dsh-0.5.10.tgz
 ```
 
 The config dump should contain the `smart-search-dsh` row and

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SUPPORTED_DSH_VERSION } from '../src/config.js'
+import { SUPPORTED_DSH_RANGE } from '../src/config.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'))
@@ -87,8 +87,8 @@ assert.deepEqual(manifest.dsh?.client?.inject, [
   '@deepseek-ai/dsh-client-ui-settings',
   '@deepseek-ai/dsh-client-locale',
 ])
-assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh'], SUPPORTED_DSH_VERSION)
-assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-tools'], SUPPORTED_DSH_VERSION)
+assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh'], SUPPORTED_DSH_RANGE)
+assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-tools'], SUPPORTED_DSH_RANGE)
 assert.equal(manifest.peerDependenciesMeta?.['@deepseek-ai/dsh']?.optional, true)
 assert.equal(manifest.peerDependenciesMeta?.['@deepseek-ai/dsh-tools']?.optional, true)
 for (const lifecycleScript of ['preinstall', 'install', 'postinstall', 'prepare']) {

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SUPPORTED_DSH_VERSION } from '../src/config.js'
+import { SUPPORTED_DSH_RANGE } from '../src/config.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const packageManifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'))
@@ -102,7 +103,11 @@ assert.equal(fs.existsSync(workDir), false, `Refusing to mutate an existing work
 const dshManifestPath = path.resolve(path.dirname(dshEntry), '..', 'package.json')
 const dshManifest = JSON.parse(fs.readFileSync(dshManifestPath, 'utf8'))
 assert.equal(dshManifest.name, '@deepseek-ai/dsh', `Unexpected DSH manifest at ${dshManifestPath}`)
-assert.equal(dshManifest.version, SUPPORTED_DSH_VERSION, `Expected @deepseek-ai/dsh@${SUPPORTED_DSH_VERSION}`)
+const hostSemver = createRequire(dshManifestPath)('semver')
+assert.ok(
+  hostSemver.satisfies(dshManifest.version, SUPPORTED_DSH_RANGE, { includePrerelease: true }),
+  `DSH ${dshManifest.version} does not satisfy ${SUPPORTED_DSH_RANGE}`,
+)
 
 fs.mkdirSync(workDir, { recursive: true })
 const env = scrubbedEnvironment(workDir)

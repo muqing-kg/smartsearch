@@ -1,6 +1,6 @@
 {
   "name": "@muqing-kg/smart-search-dsh",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "description": "DeepSeek Harness bundle exposing catalog-driven Smart Search tools for search, research, documentation, academic sources, and provider-specific retrieval.",
   "license": "MIT",
   "homepage": "https://github.com/muqing-kg/smartsearch/tree/main/packages/smart-search-dsh#readme",
@@ -50,8 +50,8 @@
     "x64"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
+    "@deepseek-ai/dsh": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

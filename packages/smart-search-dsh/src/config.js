@@ -2,7 +2,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-export const SUPPORTED_DSH_VERSION = '0.3.0-rc.4'
+export const SUPPORTED_DSH_RANGE = '>=0.3.0-rc.4'
 export const BUNDLED_EXECUTABLE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
